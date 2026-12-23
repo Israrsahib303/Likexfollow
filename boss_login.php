@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     if ($attempts>=8) $error='Too many attempts. Try again in 15 minutes.';
     elseif (!verifyCsrfToken($_POST['csrf_token']??'')) $error='Session expired. Please retry.';
     else {
-        $u=lfQuery($db,"SELECT id,email,password_hash FROM users WHERE email=? AND (is_admin=1 OR role='admin') AND status='active'",[$email])->fetch();
+        $u=lfQuery($db,"SELECT id,email,password_hash FROM users WHERE email=? AND ((role='staff' AND is_admin=1) OR role='admin') AND status='active'",[$email])->fetch();
         if ($u && password_verify($_POST['password']??'',$u['password_hash']) && password_verify($_POST['access_code']??'',require $access)) {
             session_regenerate_id(true);
             $_SESSION=['user_id'=>$u['id'],'is_admin'=>1,'email'=>$u['email'],'ghost_access'=>true,

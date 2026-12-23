@@ -1,56 +1,17 @@
 <?php
-// --- 1. DEBUGGING ON (White Screen Fix) ---
-ini_set('display_errors', 0);
-ini_set('display_startup_errors', 0);
-error_reporting(E_ALL);
-
-// --- 2. INCLUDE HEADER ---
-if (!file_exists('_header.php')) { die("Error: _header.php not found in panel folder."); }
-include '_header.php'; 
-
-// --- 3. CHECK ADMIN ACCESS ---
-if (!function_exists('requireAdmin')) { die("Error: requireAdmin function missing."); }
+require_once __DIR__.'/../includes/helpers.php';
+require_once __DIR__.'/../includes/iron_core.php';
 requireAdmin();
-
-
-$success = '';
-$error = '';
-
-// --- 4. HANDLE SAVE PERMISSIONS ---
-if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_perms'])) {
-    $uid = (int)$_POST['staff_id'];
-    $perms = $_POST['perm'] ?? []; 
-    $json_perms = json_encode($perms);
-    
-    try {
-        $stmt = $db->prepare("UPDATE users SET permissions = ? WHERE id = ?");
-        $stmt->execute([$json_perms, $uid]);
-        $success = "Permissions updated successfully!";
-    } catch (Exception $e) { $error = $e->getMessage(); }
+activateIronCore();
+if (!lfQuery($db,"SELECT id FROM users WHERE id=? AND role='admin' AND status='active'",[$_SESSION['user_id']])->fetchColumn()) {
+    http_response_code(403);exit('Administrator access required.');
 }
-
-// --- 5. FETCH STAFF MEMBERS ---
-$search = $_GET['search'] ?? '';
-$sql = "SELECT * FROM users WHERE role IN ('admin', 'staff')";
-
-if ($search) {
-    $sql .= " AND (name LIKE '%$search%' OR email LIKE '%$search%')";
-}
-$sql .= " ORDER BY role ASC, name ASC";
-
-try {
-    $staff_members = $db->query($sql)->fetchAll();
-} catch (Exception $e) {
-    die("Query Error: " . $e->getMessage());
-}
-
-// --- 6. DEFINE PERMISSIONS LIST (MASSIVE SEO UPDATE) ---
 $all_permissions = [
     'seo_content' => [
         'icon' => 'fa-magnifying-glass-chart', 
         'label' => 'Publishing',
         'caps' => [
-            'seo_full_access' => '★ Manage publishing',
+            'seo_full_access' => 'Manage publishing',
             'manage_site_seo' => 'Global Site Meta Tags',
             'manage_blogs' => 'Publish & Manage Blogs',
         ]
@@ -101,6 +62,30 @@ $all_permissions = [
         ]
     ]
 ];
+$success=$_SESSION['staff_saved']??'';
+unset($_SESSION['staff_saved']);
+$error='';
+if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['save_perms'])) {
+    try {
+        if (!verifyCsrfToken((string)($_POST['csrf_token']??''))) throw new DomainException('Form expired. Refresh the page.');
+        $uid=(int)($_POST['staff_id']??0);
+        $caps=array_keys(array_merge(...array_column($all_permissions,'caps')));
+        $requested=$_POST['perm']??[];
+        if (!is_array($requested)) throw new DomainException('Invalid permission selection.');
+        $perms=array_values(array_intersect($caps,array_filter($requested,'is_string')));
+        if (!lfQuery($db,"SELECT id FROM users WHERE id=? AND role='staff'",[$uid])->fetchColumn()) throw new DomainException('Choose a staff member.');
+        lfQuery($db,"UPDATE users SET permissions=? WHERE id=? AND role='staff'",[json_encode($perms),$uid]);
+        logActivity('permissions',"Updated permissions for staff #$uid");
+        $_SESSION['staff_saved']='Permissions saved.';
+        header('Location: staff_manager.php',true,303);exit;
+    } catch (Throwable $e) { $error=$e instanceof DomainException?$e->getMessage():'Changes could not be saved.'; }
+}
+$search=mb_substr(trim((string)($_GET['search']??'')),0,100);
+$sql="SELECT id,name,email,role,permissions FROM users WHERE role IN ('admin','staff')";
+$values=[];
+if ($search!=='') { $sql.=" AND (name LIKE ? OR email LIKE ?)"; $values=["%$search%","%$search%"]; }
+$staff_members=lfQuery($db,$sql.' ORDER BY role,name',$values)->fetchAll();
+include '_header.php';
 ?>
 
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -228,10 +213,15 @@ $all_permissions = [
 <div class="page-header">
     <div class="ph-content">
         <h1><i class="fa-solid fa-user-shield"></i> Staff Permissions Manager</h1>
-        <p>Control exactly what your team can see and do. Security first.</p>
+        <p>Assign ticket access to staff. Administrators have full access.</p>
     </div>
 </div>
 
+<form method="get" class="lf-card" style="position:relative;z-index:2;display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:22px">
+    <input type="search" aria-label="Find staff" name="search" value="<?=lfE($search)?>" placeholder="Name or email" style="min-width:0;flex:1 1 200px">
+    <button class="il-action"><?=lfIcon('search',16)?> Search</button>
+    <?php if ($search!==''):?><a href="staff_manager.php">Clear</a><?php endif;?>
+</form>
 <?php if ($success): ?>
     <div style="max-width:1400px; margin:20px auto 0; padding:0 20px;">
         <div style="background:#dcfce7; color:#166534; padding:15px; border-radius:12px; border:1px solid #bbf7d0; font-weight:600;">
@@ -266,30 +256,20 @@ $all_permissions = [
         <div class="s-head">
             <div class="s-avatar"><i class="fa-solid <?= $icon ?>"></i></div>
             <div class="s-info">
-                <h3><?= htmlspecialchars($s['name']) ?></h3>
+                <h3><?= lfE($s['name']?:'Team member') ?></h3>
                 <span><?= htmlspecialchars($s['email']) ?></span>
             </div>
         </div>
         
         <div class="s-body">
-            <p style="font-size:0.85rem; color:#64748b; margin-bottom:10px;">
-                <i class="fa-solid fa-key"></i> Active Permissions: <b><?= $perm_count ?></b>
-            </p>
-            
-            <div class="perm-summary">
-                <?php if(in_array('seo_full_access', $u_perms)): ?>
-                    <span class="ps-tag has-perm master-seo"><i class="fas fa-crown"></i> Publishing Master</span>
-                <?php else: ?>
-                    <span class="ps-tag <?= in_array('view_orders',$u_perms)?'has-perm':'' ?>">Orders</span>
-                    <span class="ps-tag <?= in_array('view_tickets',$u_perms)?'has-perm':'' ?>">Support</span>
-                    <span class="ps-tag <?= in_array('manage_site_seo',$u_perms)?'has-perm':'' ?>">SEO</span>
-                    <span class="ps-tag <?= in_array('manage_blogs',$u_perms)?'has-perm':'' ?>">Content</span>
-                <?php endif; ?>
-            </div>
-
-            <button class="s-btn" onclick='openPerms(<?= json_encode($s) ?>)'>
-                <i class="fa-solid fa-sliders"></i> Configure Access
-            </button>
+            <?php if ($s['role']==='staff'):?>
+            <p><?=count($u_perms)?> permissions · <?=in_array('reply_tickets',$u_perms,true)?'Reply and close tickets':(in_array('view_tickets',$u_perms,true)?'Read tickets':'No ticket access')?></p>
+            <?php endif;?>
+            <?php if ($s['role']==='staff'):?>
+                <button class="s-btn" onclick="openPerms(<?=lfE(json_encode($s,JSON_INVALID_UTF8_SUBSTITUTE))?>)">
+                    <?=lfIcon('layers',17)?> Configure access
+                </button>
+            <?php else:?><strong>Full administrator access</strong><?php endif;?>
         </div>
     </div>
     <?php endforeach; ?>
@@ -302,12 +282,13 @@ $all_permissions = [
 <div id="permModal" class="modal-overlay">
     <div class="perm-box">
         <form method="POST">
+            <input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
             <input type="hidden" name="save_perms" value="1">
             <input type="hidden" name="staff_id" id="modal_uid">
             
             <div class="pb-head">
                 <div>
-                    <h2 style="margin:0; font-size:1.4rem; font-weight:800;">🔒 Access Control</h2>
+                    <h2 style="margin:0; font-size:1.4rem; font-weight:800;">Access control</h2>
                     <p style="margin:0; color:#64748b; font-size:0.9rem;">Editing for: <b id="modal_uname" style="color:var(--primary);">User</b></p>
                 </div>
                 <button type="button" onclick="document.getElementById('permModal').style.display='none'" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
@@ -353,6 +334,7 @@ function openPerms(user) {
         perms = JSON.parse(user.permissions || '[]');
     } catch(e) {}
     
+    if (!Array.isArray(perms)) perms=[];
     perms.forEach(p => {
         let el = document.getElementById('p_' + p);
         if(el) el.checked = true;

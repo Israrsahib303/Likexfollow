@@ -73,7 +73,7 @@ if (empty($ban_reason) && !isLoggedIn() && isset($_COOKIE['remember_me'])) {
                     $error = "Account Suspended";
                 } 
                 // SECURITY: Admin cannot auto-login via this page
-                elseif ($user['is_admin'] == 1) {
+                elseif (($user['is_admin'] == 1 || ($user['role']??'')==='admin')) {
                      setcookie('remember_me', '', time() - 3600, '/'); 
                 }
                 else {
@@ -108,7 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     
     $attempts = getLoginAttempts($db, $ip_address);
     if ($attempts >= 5) {
-        $error = "⛔ Too many failed attempts. Blocked for 15 mins.";
+        $error = "Too many attempts. Try again in 15 minutes.";
     } else {
         $email = sanitize($_POST['email']);
         $password = $_POST['password'];
@@ -125,8 +125,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 if ($user && password_verify($password, $user['password_hash'])) {
                     
                     // --- 🚫 SECURITY: BLOCK ADMIN FROM HERE ---
-                    if ($user['is_admin'] == 1) {
-                        $error = "🚫 Access Denied! Admins must use the Secure Portal.";
+                    if (($user['is_admin'] == 1 || ($user['role']??'')==='admin')) {
+                        $error = "Use the administrator sign-in page for this account.";
                     }
                     // --- 🚫 BAN CHECK (Manual Login) ---
                     elseif (isset($user['status']) && $user['status'] === 'banned') {

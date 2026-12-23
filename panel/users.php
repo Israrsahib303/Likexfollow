@@ -1,8 +1,38 @@
 <?php
-include '_header.php'; 
+require_once __DIR__.'/../includes/helpers.php';
+require_once __DIR__.'/../includes/iron_core.php';
 requireAdmin();
+activateIronCore();
+$actorId=(int)$_SESSION['user_id'];
+$actor=lfQuery($db,"SELECT role,is_admin FROM users WHERE id=? AND status='active'",[$actorId])->fetch();
+$isOwner=$actor && $actor['role']==='admin';
+if (!$actor || (!$isOwner && (!$actor['is_admin'] || $actor['role']!=='staff' || !(hasPermission('view_users') || hasPermission('add_balance'))))) {
+    http_response_code(403); exit('User management access required.');
+}
+$canBalance=hasPermission('add_balance');
+$canEdit=hasPermission('edit_users');
+$canBan=hasPermission('ban_users');
+if ($_SERVER['REQUEST_METHOD']==='POST') {
+    $caps=['edit_user'=>$canEdit,'send_single_mail'=>$canEdit,'send_verify'=>$canEdit,'bulk_verify_mail'=>$isOwner,
+        'ban_user_action'=>$canBan,'unban_id'=>$canBan,'update_balance'=>$canBalance,
+        'delete_id'=>$isOwner,'save_specific_rate'=>$canEdit];
+    $actions=array_intersect_key($caps,$_POST);
+    $operation=array_key_first($actions);
+    if (count($actions)!==1 || !$actions[$operation] || !verifyCsrfToken((string)($_POST['lf_csrf']??''))) {
+        http_response_code(403);exit('Access denied or form expired. Refresh the list.');
+    }
+    if ($operation!=='bulk_verify_mail') {
+        $targetId=(int)($_POST[in_array($operation,['unban_id','delete_id','send_verify'],true)?$operation:'user_id']??0);
+        $target=lfQuery($db,"SELECT id,role,is_admin FROM users WHERE id=?",[$targetId])->fetch();
+        if (!$target || (!$isOwner && ($target['role']!=='user' || $target['is_admin'])) ||
+            (in_array($operation,['ban_user_action','delete_id'],true) && ($targetId===$actorId || $target['role']==='admin'))) {
+            http_response_code(403);exit('Action unavailable for this account.');
+        }
+    }
+    logActivity('users','Requested '.$operation.' for '.($targetId??'unverified accounts'));
+}
 
-// --- HELPER: Search Highlighting ---
+// --- HELPER// --- HELPER: Search Highlighting ---
 function highlight($text, $search) {
     if (empty($search)) return htmlspecialchars($text ?? '');
     $escaped_search = preg_quote($search, '/');
@@ -24,23 +54,6 @@ try {
     $services_data = [];
 }
 
-// --- 🤖 FIXED: AUTO-BAN LOGIC (Send Mail FIRST, Then Ban) ---
-$ban_msg = "Account Suspended: Unverified for 30+ Days. Check Spam Folder.";
-$stale_users = $db->query("SELECT id, name, email FROM users WHERE is_verified = 0 AND created_at < (NOW() - INTERVAL 30 DAY) AND status = 'active'")->fetchAll();
-
-if (!empty($stale_users)) {
-    foreach ($stale_users as $su) {
-        $subject = "Account Suspended - Action Required";
-        $body = "Hi " . $su['name'] . ",<br><br>Your account has been suspended because it remained unverified for over 30 days.<br>Please contact support or verify your email to reactivate.";
-        sendEmail($su['email'], $su['name'], $subject, $body);
-        $db->prepare("UPDATE users SET status = 'banned', ban_reason = ? WHERE id = ?")->execute([$ban_msg, $su['id']]);
-    }
-}
-
-// --- 🤖 AUTO-UNBAN LOGIC ---
-$db->exec("UPDATE users SET status = 'active', ban_reason = NULL WHERE is_verified = 1 AND status = 'banned' AND ban_reason = '$ban_msg'");
-
-
 $error = '';
 $success = '';
 
@@ -49,10 +62,15 @@ $success = '';
 // A. EDIT USER
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['edit_user'])) {
     $uid = (int)$_POST['user_id'];
-    $name = sanitize($_POST['name']);
+    $name=mb_substr(trim((string)$_POST['name']),0,150);
     $email = sanitize($_POST['email']);
-    $role = $_POST['role'];
-    $note = sanitize($_POST['admin_note']);
+    $role=$isOwner && $uid!==$actorId?(string)($_POST['role']??''):$target['role'];
+    if (!in_array($role,['admin','user','staff'],true) || !filter_var($email,FILTER_VALIDATE_EMAIL)) {
+        $_SESSION['flash_error']='Check the account role and email.';
+        header('Location: users.php',true,303);exit;
+    }
+    $adminFlag=(int)($role==='admin' || ($role==='staff' && $target['role']==='staff' && $target['is_admin']));
+    $note=trim((string)$_POST['admin_note']);
     $badge = isset($_POST['is_verified_badge']) ? 1 : 0;
     $email_verified = isset($_POST['is_verified']) ? 1 : 0; 
 
@@ -61,12 +79,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['edit_user'])) {
     $final_rate = ($rate_type == 'discount') ? -$rate_val : $rate_val;
 
     try {
-        $stmt = $db->prepare("UPDATE users SET name=?, email=?, role=?, custom_rate=?, admin_note=?, is_verified_badge=?, is_verified=? WHERE id=?");
-        $stmt->execute([$name, $email, $role, $final_rate, $note, $badge, $email_verified, $uid]);
+        $stmt = $db->prepare("UPDATE users SET name=?, email=?, permissions=IF(role=?,permissions,NULL), role=?, is_admin=?, custom_rate=?, admin_note=?, is_verified_badge=?, is_verified=? WHERE id=?");
+        $stmt->execute([$name, $email, $role, $role, $adminFlag, $final_rate, $note, $badge, $email_verified, $uid]);
         $_SESSION['flash_success'] = "User #$uid updated successfully.";
-    } catch (Exception $e) { $_SESSION['flash_error'] = $e->getMessage(); }
+    } catch (Exception $e) { $_SESSION['flash_error'] = 'Changes could not be saved.'; }
     
-    echo "<script>window.location.href='users.php';</script>"; exit;
+    header('Location: users.php',true,303);exit;
 }
 
 // B. SEND SINGLE EMAIL
@@ -84,12 +102,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['send_single_mail'])) {
             $_SESSION['flash_error'] = "Mail Failed: " . $mail_res['message'];
         }
     }
-    echo "<script>window.location.href='users.php';</script>"; exit;
+    header('Location: users.php',true,303);exit;
 }
 
 // C. SEND VERIFICATION EMAIL (Single)
-if (isset($_GET['send_verify'])) {
-    $uid = (int)$_GET['send_verify'];
+if (isset($_POST['send_verify'])) {
+    $uid = (int)$_POST['send_verify'];
     $u = $db->query("SELECT * FROM users WHERE id=$uid")->fetch();
     
     if ($u && $u['is_verified'] == 0) {
@@ -101,7 +119,7 @@ if (isset($_GET['send_verify'])) {
 
         $verify_link = SITE_URL . '/verify.php?token=' . $token;
         $subject = "Verify Your Account - " . (lfBrand()['site_name']);
-        $body = "Hi " . $u['name'] . ",<br><br>Your account is pending verification. Please click below to verify and avoid suspension:<br><br>";
+        $body = "Hi " . lfE($u['name']) . ",<br><br>Your account is pending verification. Please click below to verify:<br><br>";
         $body .= "<a href='$verify_link' style='background:#0071e3;color:#fff;padding:10px 20px;text-decoration:none;border-radius:5px;'>Verify Now</a>";
         
         if(sendEmail($u['email'], $u['name'], $subject, $body)['success']) {
@@ -112,7 +130,7 @@ if (isset($_GET['send_verify'])) {
     } else {
         $_SESSION['flash_error'] = "User already verified.";
     }
-    echo "<script>window.location.href='users.php';</script>"; exit;
+    header('Location: users.php',true,303);exit;
 }
 
 // D. BULK VERIFICATION EMAIL
@@ -128,14 +146,14 @@ if (isset($_POST['bulk_verify_mail'])) {
         }
         $verify_link = SITE_URL . '/verify.php?token=' . $token;
         $subject = "Action Required: Verify Account";
-        $body = "Hi " . $u['name'] . ",<br><br>Please verify your account to continue using our services.<br><br><a href='$verify_link'>Verify Here</a>";
+        $body = "Hi " . lfE($u['name']) . ",<br><br>Please verify your account to continue using our services.<br><br><a href='$verify_link'>Verify Here</a>";
         
         if(sendEmail($u['email'], $u['name'], $subject, $body)['success']) {
             $count++;
         }
     }
     $_SESSION['flash_success'] = "Sent $count verification emails.";
-    echo "<script>window.location.href='users.php';</script>"; exit;
+    header('Location: users.php',true,303);exit;
 }
 
 // E. MANUAL BAN
@@ -147,15 +165,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['ban_user_action'])) {
     $db->prepare("UPDATE users SET status = 'banned', ban_reason = ?, ban_show_contact = ?, remember_token = NULL WHERE id = ?")->execute([$reason, $show_contact, $uid]);
     
     $_SESSION['flash_success'] = "User BANNED. Reason: $reason";
-    echo "<script>window.location.href='users.php';</script>"; exit;
+    header('Location: users.php',true,303);exit;
 }
 
 // F. UNBAN USER
-if (isset($_GET['unban_id'])) {
-    $uid = (int)$_GET['unban_id'];
-    $db->prepare("UPDATE users SET status = 'active', ban_reason = NULL, ban_show_contact = 0, is_verified = 1 WHERE id = ?")->execute([$uid]);
-    $_SESSION['flash_success'] = "User Activated & Verified successfully.";
-    echo "<script>window.location.href='users.php';</script>"; exit;
+if (isset($_POST['unban_id'])) {
+    $uid = (int)$_POST['unban_id'];
+    $db->prepare("UPDATE users SET status = 'active', ban_reason = NULL, ban_show_contact = 0 WHERE id = ?")->execute([$uid]);
+    $_SESSION['flash_success'] = "Account activated. Email verification is unchanged.";
+    header('Location: users.php',true,303);exit;
 }
 
 // G. UPDATE BALANCE
@@ -166,7 +184,7 @@ if (isset($_POST['update_balance'])) {
     $reason = sanitize($_POST['reason']);
     
     try {
-        if (!hasPermission('add_balance') || !verifyCsrfToken($_POST['lf_csrf']??'')) throw new DomainException('Access denied or form expired.');
+        if (!in_array($type,['add','deduct'],true) || !is_finite($amount) || $amount<0.01 || $amount>99999999.99) throw new DomainException('Check the adjustment amount and direction.');
         lfAtomic($db,function() use($db,$uid,$amount,$type,$reason) {
             lfQuery($db,'INSERT INTO lf_adjustments(admin_id,user_id,amount) VALUES(?,?,?)',[$_SESSION['user_id'],$uid,$type==='add'?$amount:-$amount]);
             $id=$db->lastInsertId();
@@ -176,44 +194,28 @@ if (isset($_POST['update_balance'])) {
         });
         $_SESSION['flash_success']='Balance updated.';
     } catch (Throwable $e) { $_SESSION['flash_error']=$e instanceof DomainException?$e->getMessage():'Adjustment failed.'; }
-    echo "<script>window.location.href='users.php';</script>"; exit;
-}
-
-// H. CHANGE PASSWORD
-if (isset($_POST['change_pass'])) {
-    $uid = (int)$_POST['user_id'];
-    $pass = $_POST['new_password'];
-    $hash = password_hash($pass, PASSWORD_DEFAULT);
-    $db->prepare("UPDATE users SET password_hash = ? WHERE id = ?")->execute([$hash, $uid]);
-    $_SESSION['flash_success'] = "Password changed.";
-    echo "<script>window.location.href='users.php';</script>"; exit;
+    header('Location: users.php',true,303);exit;
 }
 
 // I. DELETE USER
-if (isset($_GET['delete_id'])) {
-    $id = (int)$_GET['delete_id'];
-    if ($id == $_SESSION['user_id']) { $_SESSION['flash_error'] = "Self-delete not allowed!"; } 
-    else {
-        $db->prepare("DELETE FROM users WHERE id = ?")->execute([$id]);
-        $_SESSION['flash_success'] = "User deleted.";
+if (isset($_POST['delete_id'])) {
+    $id = (int)$_POST['delete_id'];
+    try {
+        lfAtomic($db,function() use ($db,$id) {
+            $balance=lfQuery($db,"SELECT balance FROM users WHERE id=? AND role<>'admin' FOR UPDATE",[$id])->fetchColumn();
+            if ($balance===false || (float)$balance!=0) throw new DomainException('Only an account with a zero balance can be deleted.');
+            foreach (['smm_orders','orders','wallet_ledger','payments','tickets'] as $table) {
+                if (lfQuery($db,"SELECT 1 FROM $table WHERE user_id=? LIMIT 1",[$id])->fetchColumn()) {
+                    throw new DomainException('This account has activity. Suspend it to keep its records.');
+                }
+            }
+            lfQuery($db,"DELETE FROM users WHERE id=? AND role<>'admin'",[$id]);
+        });
+        $_SESSION['flash_success']='Account deleted.';
+    } catch (Throwable $e) {
+        $_SESSION['flash_error']=$e instanceof DomainException?$e->getMessage():'Account still has linked records.';
     }
-    echo "<script>window.location.href='users.php';</script>"; exit;
-}
-
-// J. LOGIN AS USER
-if (isset($_GET['login_as'])) {
-    $target_uid = (int)$_GET['login_as'];
-    $target_user = $db->query("SELECT * FROM users WHERE id = $target_uid")->fetch();
-    
-    if ($target_user) {
-        $_SESSION['user_id'] = $target_user['id'];
-        $_SESSION['role'] = $target_user['role'];
-        $_SESSION['email'] = $target_user['email'];
-        echo "<script>window.location.href='../user/index.php';</script>"; exit;
-    } else {
-        $_SESSION['flash_error'] = "User not found.";
-        echo "<script>window.location.href='users.php';</script>"; exit;
-    }
+    header('Location: users.php',true,303);exit;
 }
 
 // K. MULTI-SELECT DYNAMIC CUSTOM RATES (NEW)
@@ -257,12 +259,12 @@ if (isset($_POST['save_specific_rate'])) {
             }
         } catch (Exception $e) {
             $db->rollBack();
-            $_SESSION['flash_error'] = "Database Error: " . $e->getMessage();
+            $_SESSION['flash_error'] = "Custom rates could not be saved.";
         }
     } else {
         $_SESSION['flash_error'] = "Please select at least one target (Checkbox) for " . $type;
     }
-    echo "<script>window.location.href='users.php';</script>"; exit;
+    header('Location: users.php',true,303);exit;
 }
 
 // Flash Messages
@@ -289,6 +291,7 @@ if ($role_filter) {
 }
 
 $page = (int)($_GET['page'] ?? 1);
+$page=max(1,$page);
 $per_page = 15; 
 $offset = ($page - 1) * $per_page;
 $total_count = $db->prepare("SELECT COUNT(id) FROM users WHERE $where");
@@ -296,10 +299,13 @@ $total_count->execute($params);
 $total_rows = $total_count->fetchColumn();
 $total_pages = ceil($total_rows / $per_page);
 
-$sql = "SELECT u.*, (SELECT COUNT(*) FROM orders WHERE user_id = u.id) as order_count, (SELECT SUM(total_price) FROM orders WHERE user_id = u.id) as total_spent FROM users u WHERE $where ORDER BY u.id DESC LIMIT $per_page OFFSET $offset";
+$sql = "SELECT u.id,u.name,u.email,u.role,u.is_admin,u.is_verified,u.is_verified_badge,u.admin_note,u.custom_rate,u.balance,u.status,u.ban_reason,u.last_login,u.last_ip,
+    COALESCE((SELECT SUM(total_price) FROM orders WHERE user_id=u.id AND status<>'cancelled'),0)+
+    COALESCE((SELECT SUM(charge-COALESCE(refund_paid,0)) FROM smm_orders WHERE user_id=u.id),0) AS total_spent FROM users u WHERE $where ORDER BY u.id DESC LIMIT $per_page OFFSET $offset";
 $stmt = $db->prepare($sql);
 $stmt->execute($params);
 $users = $stmt->fetchAll();
+include '_header.php';
 ?>
 
 <link href="https://fonts.googleapis.com/css2?family=sf-pro-display:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -391,7 +397,13 @@ $users = $stmt->fetchAll();
     @keyframes fadein { from { opacity:0; transform: translateY(5px); } to { opacity:1; transform:translateY(0); } }
     .dropdown-content a, .dropdown-content button { color: var(--ios-text); padding: 10px 12px; text-decoration: none; display: flex; align-items: center; gap: 8px; font-size: 13px; border-radius: 8px; width: 100%; text-align: left; background: none; border: none; cursor: pointer; }
     .dropdown-content a:hover, .dropdown-content button:hover { background-color: #F5F5F7; }
-    .show { display: block; }
+    .dropdown-content.show {display:block;position:fixed;z-index:1600;top:auto;right:auto;overflow-y:auto;max-height:min(380px,72vh);width:220px;background:var(--il-paper);border-color:var(--il-rule)}
+    .dropdown-content.show button{color:var(--il-ink);min-height:40px}
+    .dropdown-content.show button:hover{background:var(--il-glow)}
+    .dropdown-content.show form{margin:0}
+    .dropdown-content.show [name=delete_id]{color:var(--il-tone);border-top:1px solid var(--il-rule)}
+    .ios-select:disabled{opacity:.8}
+    .dropdown-content.show {display:block}
 
     .pagination { padding: 15px 20px; border-top: 1px solid #F0F0F0; display: flex; justify-content: space-between; align-items: center; }
     
@@ -436,56 +448,106 @@ $users = $stmt->fetchAll();
         .stat-card { padding: 16px; }
         .ios-segmented-control span { font-size: 12px; }
     }
+
+    .il-site .il-roster .il-section-head{gap:10px;flex-wrap:wrap;margin-bottom:20px}
+    .il-site .il-roster .il-heading{font-size:clamp(26px,3vw,36px);margin:0}
+    .il-site .il-roster .ios-btn.btn-primary{justify-content:center}
+    .il-roster .il-contacts{display:flex;gap:8px;flex-wrap:wrap}
+    .il-site .il-roster .stat-card .stat-icon,.il-site .il-roster .il-contacts .ios-btn,.il-site .il-roster .avatar-circle{background:var(--il-glow)!important;color:var(--il-tone)!important;border:0!important}
+    .il-site .il-roster .stat-icon svg{width:21px;height:21px}
+    .il-site .il-roster :is(.ios-btn,.icon-btn){min-height:40px}
+    .il-site .il-roster .icon-btn{width:42px;height:42px;background:var(--il-glow);color:var(--il-tone);border:0;border-radius:13px}
+    .il-site .il-roster .toolbar{gap:12px;flex-wrap:wrap}
+    .il-site .il-roster :is(.toast,.user-info,.u-meta){max-width:100%;min-width:0;overflow-wrap:anywhere}
+    .il-site .il-roster .toast{display:flex;opacity:1}
+    .il-site .il-roster .search-wrap{min-width:0;flex-wrap:wrap}
+    .il-site .il-roster .search-wrap input{flex:1 1 165px;min-width:0}
+    .il-site .dropdown-content.show{margin:0;inset:auto;box-sizing:border-box;color:var(--il-ink);background:var(--il-paper);border:1px solid var(--il-rule);position:fixed}
+    .il-site .dropdown-content.show form{display:block}
+    .il-site .dropdown-content.show :is(a,button){color:var(--il-ink)}
+    .il-site .dropdown-content.show button:hover{background:var(--il-glow)}
+    .il-site .modal-backdrop .modal-content{max-height:90dvh;overflow-y:auto}
+    @media(max-width:760px) {
+        .il-site .il-roster{padding:0;margin:16px auto}
+        .il-site .il-roster .stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+        .il-site .il-roster .stat-card{padding:14px!important;min-width:0}
+        .il-site .il-roster .stat-card .stat-value{font-size:clamp(18px,4vw,23px);overflow-wrap:anywhere}
+        .il-site .il-roster .stat-label{font-size:11px}
+        .il-site .il-roster .toolbar{display:grid;grid-template-columns:minmax(0,1fr);padding:14px}
+        .il-site .il-roster .toolbar .search-wrap{display:grid;grid-template-columns:minmax(0,1fr) 50px}
+        .il-site .il-roster .toolbar .search-wrap input{width:100%!important}
+        .il-site .il-roster .toolbar .search-wrap select{grid-column:1/-1;width:100%}
+        .il-site .il-roster .toolbar select{flex:auto}
+        .il-site .il-roster :is(.table-responsive,.table-scroll,.ios-table,.ios-table tbody){display:block;min-width:0!important;width:100%;overflow:visible;box-sizing:border-box}
+        .il-site .il-roster .table-responsive{background:transparent!important;border:0;box-shadow:none}
+        .il-site .il-roster .ios-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+        .il-site .il-roster .ios-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:16px;margin-bottom:14px;border-radius:var(--il-r);background:var(--il-paper);border:1px solid var(--il-rule);box-shadow:var(--il-shadow)}
+        .il-site .il-roster .ios-table td{white-space:normal!important;overflow-wrap:anywhere;display:block;padding:0!important;min-width:0;max-width:100%;border:0}
+        .il-site .il-roster .ios-table td:nth-child(3){text-align:right}
+        .il-site .il-roster .ios-table td:nth-child(5){text-align:right}
+        .il-site .il-roster .ios-table td:is(:first-child,:last-child){grid-column:1/-1}
+        .il-site .il-roster .action-row{padding-top:12px;border-top:1px solid var(--il-rule);justify-content:flex-start}
+        .il-site .il-roster .action-row .dropdown{margin-left:auto}
+        .il-site .il-roster .u-meta :is(h4,span){white-space:normal;overflow-wrap:anywhere}
+        .il-site .il-roster .ios-table td div{color:var(--il-ink)!important}
+        .il-site .modal-backdrop .modal-content{box-sizing:border-box;max-width:calc(100vw - 22px);padding:20px}
+    }
 </style>
 
-<div class="ios-container">
+<div class="ios-container il-roster">
+    <div class="il-section-head">
+        <h1 class="il-heading">Users</h1>
+        <?php if ($isOwner):?><a class="il-light" href="staff_manager.php"><?=lfIcon('layers',16)?> Staff access</a><?php endif;?>
+    </div>
 
-    <?php if($success): ?><div class="toast toast-success"><i class="fa-solid fa-check-circle"></i> <?= $success ?></div><?php endif; ?>
-    <?php if($error): ?><div class="toast toast-error"><i class="fa-solid fa-triangle-exclamation"></i> <?= $error ?></div><?php endif; ?>
+    <?php if($success): ?><div class="toast toast-success"><?=lfIcon('check',18)?> <?= lfE($success) ?></div><?php endif; ?>
+    <?php if($error): ?><div class="toast toast-error"><?=lfIcon('support',18)?> <?= lfE($error) ?></div><?php endif; ?>
 
     <div class="stats-grid">
         <div class="stat-card">
-            <div class="stat-icon si-blue"><i class="fa-solid fa-users"></i></div>
+            <div class="stat-icon si-blue"><?=lfIcon('user',18)?></div>
             <div class="stat-label">Total Users</div>
             <div class="stat-value"><?= number_format($stats['total']) ?></div>
         </div>
         <div class="stat-card">
-            <div class="stat-icon si-green"><i class="fa-solid fa-wallet"></i></div>
+            <div class="stat-icon si-green"><?=lfIcon('wallet',18)?></div>
             <div class="stat-label">Wallet Holdings</div>
             <div class="stat-value"><?= formatCurrency($stats['wallet_total']) ?></div>
         </div>
         <div class="stat-card">
-            <div class="stat-icon si-red"><i class="fa-solid fa-ban"></i></div>
+            <div class="stat-icon si-red"><?=lfIcon('close',18)?></div>
             <div class="stat-label">Banned Users</div>
             <div class="stat-value"><?= number_format($stats['banned']) ?></div>
         </div>
         <div class="stat-card">
-            <div class="stat-icon si-orange"><i class="fa-solid fa-envelope"></i></div>
-            <div class="stat-label">Pending Verify</div>
+            <div class="stat-icon si-orange"><?=lfIcon('send',18)?></div>
+            <div class="stat-label">Unverified</div>
             <div class="stat-value"><?= number_format($stats['unverified']) ?></div>
         </div>
     </div>
 
     <div class="toolbar">
         <form class="search-wrap" method="GET" action="users.php">
-            <input type="text" name="search" class="ios-input" placeholder="Search name, email, ID..." style="width:100%; flex: 1;" value="<?= htmlspecialchars($search) ?>">
-            <button type="submit" class="ios-btn btn-primary" style="padding: 10px 14px;"><i class="fa-solid fa-search"></i></button>
-            <select name="role" class="ios-select" onchange="this.form.submit()">
+            <input type="text" name="search" class="ios-input" placeholder="Search name, email, ID..." aria-label="Search users" value="<?= htmlspecialchars($search) ?>">
+            <button type="submit" aria-label="Search users" class="ios-btn btn-primary" style="padding: 10px 14px;"><?=lfIcon('search',18)?></button>
+            <select aria-label="Filter by role" name="role" class="ios-select" onchange="this.form.submit()">
                 <option value="">All Roles</option>
                 <option value="user" <?= $role_filter=='user'?'selected':'' ?>>User</option>
+                <option value="staff" <?= $role_filter=='staff'?'selected':'' ?>>Staff</option>
                 <option value="admin" <?= $role_filter=='admin'?'selected':'' ?>>Admin</option>
             </select>
         </form>
         
-        <div style="display:flex; gap:10px; align-items:center;">
+        <div class="il-contacts">
             <a href="whatsapp_leads.php" class="ios-btn" style="background: rgba(52, 199, 89, 0.1); color: var(--ios-green); border: 1px solid rgba(52,199,89,0.3);">
-                <i class="fa-brands fa-whatsapp" style="font-size:16px;"></i> WhatsApp Leads
+                <?=lfIcon('support',18)?> WhatsApp Leads
             </a>
 
-            <?php if($stats['unverified'] > 0): ?>
+            <?php if($isOwner && $stats['unverified'] > 0): ?>
             <form method="POST" onsubmit="return confirm('Send verification email to <?= $stats['unverified'] ?> users?');" style="margin:0;">
+                <input type="hidden" name="lf_csrf" value="<?=generateCsrfToken()?>">
                 <button type="submit" name="bulk_verify_mail" class="ios-btn btn-danger">
-                    <i class="fa-solid fa-paper-plane"></i> Email Pending (<?= $stats['unverified'] ?>)
+                    <?=lfIcon('send',18)?> Email Pending (<?= $stats['unverified'] ?>)
                 </button>
             </form>
             <?php endif; ?>
@@ -507,7 +569,7 @@ $users = $stmt->fetchAll();
                 </thead>
                 <tbody>
                     <?php if(empty($users)): ?>
-                        <tr><td colspan="6" style="text-align:center; padding:50px; color:#86868B;">No users matches your search.</td></tr>
+                        <tr><td colspan="6" style="text-align:center; padding:50px; color:#86868B;">No matching users.</td></tr>
                     <?php else: ?>
                         <?php foreach($users as $u): 
                             $initial = !empty($u['name']) ? strtoupper(substr($u['name'], 0, 1)) : '?';
@@ -519,11 +581,11 @@ $users = $stmt->fetchAll();
                         <tr>
                             <td>
                                 <div class="user-info">
-                                    <div class="avatar-circle"><?= $initial ?></div>
+                                    <div class="avatar-circle"><?= lfE($initial) ?></div>
                                     <div class="u-meta">
                                         <h4>
                                             <?= highlight($u['name'], $search) ?>
-                                            <?php if($u['is_verified_badge']): ?><i class="fa-solid fa-circle-check" style="color:#0071E3; font-size:12px; margin-left:4px;"></i><?php endif; ?>
+                                            <?php if($u['is_verified_badge']): ?><?=lfIcon('check',18)?><?php endif; ?>
                                         </h4>
                                         <span><?= highlight($u['email'], $search) ?></span>
                                     </div>
@@ -547,34 +609,52 @@ $users = $stmt->fetchAll();
                             </td>
                             <td>
                                 <div style="font-size:12px; color:#1D1D1F;"><?= $u['last_login'] ? date('M j, H:i', strtotime($u['last_login'])) : 'Never' ?></div>
-                                <div style="font-size:11px; color:#86868B;"><?= $u['last_ip'] ?? 'No IP' ?></div>
+                                <div style="font-size:11px; color:#86868B;"><?= lfE($u['last_ip'] ?? 'No IP') ?></div>
                             </td>
                             <td style="text-align:right;">
+                                <?php
+                                $id=(int)$u['id'];
+                                $editable=$isOwner || ($u['role']==='user' && !$u['is_admin']);
+                                $displayName=lfE(json_encode($u['name']?:'User #'.$id,JSON_INVALID_UTF8_SUBSTITUTE));
+                                ?>
                                 <div class="action-row">
-                                    <?php if($u['is_verified'] == 0): ?>
-                                        <a href="?send_verify=<?= $u['id'] ?>" class="icon-btn" style="color:var(--ios-orange); border-color:var(--ios-orange);" title="Send Verify Link" onclick="return confirm('Send verification email?')"><i class="fa-solid fa-paper-plane"></i></a>
-                                    <?php endif; ?>
-                                    
-                                    <button class="icon-btn" onclick='openEdit(<?= json_encode($u) ?>)' title="Edit Global Rates & Info"><i class="fa-solid fa-pen"></i></button>
-                                    <button class="icon-btn" onclick="openFunds(<?= $u['id'] ?>, '<?= htmlspecialchars($u['name'], ENT_QUOTES) ?>')" title="Manage Funds"><i class="fa-solid fa-wallet"></i></button>
-                                    
-                                    <?php if($u['status']=='active'): ?>
-                                        <button class="icon-btn" style="color:var(--ios-red);" onclick="openBanModal(<?= $u['id'] ?>, '<?= htmlspecialchars($u['name'], ENT_QUOTES) ?>')" title="Ban User"><i class="fa-solid fa-ban"></i></button>
-                                    <?php else: ?>
-                                        <a href="?unban_id=<?= $u['id'] ?>" class="icon-btn" style="color:var(--ios-green); border-color:var(--ios-green);" title="Unban" onclick="return confirm('Unban and Verify user?')"><i class="fa-solid fa-check"></i></a>
-                                    <?php endif; ?>
-
+                                    <?php if ($editable && $canEdit):?>
+                                        <button class="icon-btn" onclick="openEdit(<?=lfE(json_encode($u,JSON_INVALID_UTF8_SUBSTITUTE))?>)" aria-label="Edit account" title="Edit account"><?=lfIcon('user',17)?></button>
+                                    <?php endif;?>
+                                    <?php if ($editable && $canBalance):?>
+                                        <button class="icon-btn" onclick="openFunds(<?=$id?>,<?=$displayName?>)" aria-label="Manage funds" title="Manage funds"><?=lfIcon('wallet',17)?></button>
+                                    <?php endif;?>
+                                    <?php if ($editable && ($canEdit || ($canBan && $u['role']!=='admin'))):?>
                                     <div class="dropdown">
-                                        <button class="icon-btn" onclick="toggleDrop(this)"><i class="fa-solid fa-ellipsis"></i></button>
+                                        <button class="icon-btn" onclick="toggleDrop(this)" aria-label="More account actions"><?=lfIcon('menu',17)?></button>
                                         <div class="dropdown-content">
-                                            <button onclick="openSpecificRate(<?= $u['id'] ?>, '<?= htmlspecialchars($u['name'], ENT_QUOTES) ?>')" style="color:var(--ios-blue);"><i class="fa-solid fa-tags"></i> Specific Custom Rate</button>
-                                            
-                                            <a href="?login_as=<?= $u['id'] ?>" onclick="return confirm('Ghost Login as this user?')"><i class="fa-solid fa-mask"></i> Login as User</a>
-                                            <button onclick="openMail(<?= $u['id'] ?>, '<?= htmlspecialchars($u['email'], ENT_QUOTES) ?>')"><i class="fa-solid fa-envelope"></i> Send Email</button>
-                                            <button onclick="openPass(<?= $u['id'] ?>)"><i class="fa-solid fa-key"></i> Reset Password</button>
-                                            <a href="?delete_id=<?= $u['id'] ?>" style="color:var(--ios-red);" onclick="return confirm('Irreversible Action. Delete User?')"><i class="fa-solid fa-trash"></i> Delete User</a>
+                                            <?php if ($canEdit):?>
+                                            <button onclick="openSpecificRate(<?=$id?>,<?=$displayName?>)"><?=lfIcon('chart',16)?> Custom rates</button>
+                                            <button onclick="openMail(<?=$id?>,<?=lfE(json_encode($u['email']))?>)"><?=lfIcon('send',16)?> Send email</button>
+                                            <?php if (!$u['is_verified']):?>
+                                            <form method="post" onsubmit="return confirm('Send a verification link?')">
+                                                <input type="hidden" name="lf_csrf" value="<?=generateCsrfToken()?>">
+                                                <button name="send_verify" value="<?=$id?>">Send verification link</button>
+                                            </form>
+                                            <?php endif; endif;?>
+                                            <?php if ($canBan && $u['role']!=='admin' && $id!==$actorId):?>
+                                            <?php if ($u['status']==='active'):?>
+                                                <button onclick="openBanModal(<?=$id?>,<?=$displayName?>)">Suspend account</button>
+                                            <?php else:?>
+                                                <form method="post" onsubmit="return confirm('Reactivate this account?')">
+                                                    <input type="hidden" name="lf_csrf" value="<?=generateCsrfToken()?>">
+                                                    <button name="unban_id" value="<?=$id?>">Reactivate account</button>
+                                                </form>
+                                            <?php endif;?>
+                                            <?php if ($isOwner):?>
+                                                <form method="post" onsubmit="return confirm('Permanently delete this account? This cannot be undone.')">
+                                                    <input type="hidden" name="lf_csrf" value="<?=generateCsrfToken()?>">
+                                                    <button name="delete_id" value="<?=$id?>">Delete account</button>
+                                                </form>
+                                            <?php endif; endif;?>
                                         </div>
                                     </div>
+                                    <?php endif;?>
                                 </div>
                             </td>
                         </tr>
@@ -601,6 +681,7 @@ $users = $stmt->fetchAll();
         <span class="close-modal" onclick="closeModal('editModal')" style="float:right; cursor:pointer; font-size:20px;">&times;</span>
         <h3 style="margin:0 0 20px 0;">Edit User (Global Rates)</h3>
         <form method="POST">
+            <input type="hidden" name="lf_csrf" value="<?=generateCsrfToken()?>">
             <input type="hidden" name="edit_user" value="1"><input type="hidden" name="user_id" id="edit_uid">
             <div class="form-row">
                 <div><label class="form-label">Full Name</label><input type="text" name="name" id="edit_name" class="ios-input" style="width:100%;" required></div>
@@ -608,7 +689,7 @@ $users = $stmt->fetchAll();
             </div>
             <div class="form-group" style="margin-top:15px;">
                 <label class="form-label">Role</label>
-                <select name="role" id="edit_role" class="ios-select" style="width:100%;">
+                <select name="role" id="edit_role" <?=!$isOwner?'disabled':''?> class="ios-select" style="width:100%;">
                     <option value="user">User</option><option value="admin">Admin</option><option value="staff">Staff</option>
                 </select>
             </div>
@@ -639,6 +720,7 @@ $users = $stmt->fetchAll();
         <p id="rateUserName" style="margin-bottom:15px; color:#86868B;"></p>
         
         <form method="POST">
+            <input type="hidden" name="lf_csrf" value="<?=generateCsrfToken()?>">
             <input type="hidden" name="save_specific_rate" value="1">
             <input type="hidden" name="user_id" id="specific_rate_uid">
             
@@ -726,6 +808,7 @@ $users = $stmt->fetchAll();
         <h3 style="margin:0 0 10px 0; color:var(--ios-red);">Ban User</h3>
         <p id="banUserName" style="margin-bottom:20px; color:#86868B;"></p>
         <form method="POST">
+            <input type="hidden" name="lf_csrf" value="<?=generateCsrfToken()?>">
             <input type="hidden" name="ban_user_action" value="1"><input type="hidden" name="user_id" id="ban_uid">
             <label class="form-label">Reason</label>
             <textarea name="ban_reason" class="ios-input" rows="3" style="width:100%;" required placeholder="Reason for suspension..."></textarea>
@@ -743,7 +826,8 @@ $users = $stmt->fetchAll();
         <h3 style="margin:0 0 10px 0;">Manage Wallet</h3>
         <p id="fundUser" style="margin-bottom:20px; color:#86868B;"></p>
         <form method="POST">
-            <input type="hidden" name="lf_csrf" value="<?=generateCsrfToken()?>"><input type="hidden" name="update_balance" value="1"><input type="hidden" name="user_id" id="fund_uid">
+            <input type="hidden" name="lf_csrf" value="<?=generateCsrfToken()?>">
+            <input type="hidden" name="update_balance" value="1"><input type="hidden" name="user_id" id="fund_uid">
             <div class="form-group"><label class="form-label">Type</label><select name="type" class="ios-select" style="width:100%;"><option value="add">Add Funds (+)</option><option value="deduct">Deduct Funds (-)</option></select></div>
             <div class="form-group"><label class="form-label">Amount</label><input type="number" name="amount" class="ios-input" style="width:100%;" step="any" required></div>
             <div class="form-group"><label class="form-label">Note</label><input type="text" name="reason" class="ios-input" style="width:100%;" placeholder="e.g. Refund" required></div>
@@ -758,22 +842,11 @@ $users = $stmt->fetchAll();
         <h3 style="margin:0 0 10px 0;">Send Email</h3>
         <p id="mailUser" style="margin-bottom:20px; color:#86868B;"></p>
         <form method="POST">
+            <input type="hidden" name="lf_csrf" value="<?=generateCsrfToken()?>">
             <input type="hidden" name="send_single_mail" value="1"><input type="hidden" name="user_id" id="mail_uid">
             <div class="form-group"><label class="form-label">Subject</label><input type="text" name="subject" class="ios-input" style="width:100%;" required></div>
             <div class="form-group"><label class="form-label">Message</label><textarea name="message" class="ios-input" rows="4" style="width:100%;" required></textarea></div>
             <button type="submit" class="ios-btn btn-primary" style="width:100%; justify-content:center;">Send Message</button>
-        </form>
-    </div>
-</div>
-
-<div id="passModal" class="modal-backdrop">
-    <div class="modal-content">
-        <span class="close-modal" onclick="closeModal('passModal')" style="float:right; cursor:pointer;">&times;</span>
-        <h3 style="margin:0 0 20px 0;">Reset Password</h3>
-        <form method="POST">
-            <input type="hidden" name="change_pass" value="1"><input type="hidden" name="user_id" id="pass_uid">
-            <div class="form-group"><label class="form-label">New Password</label><input type="text" name="new_password" class="ios-input" style="width:100%;" minlength="6" required></div>
-            <button type="submit" class="ios-btn btn-primary" style="width:100%; justify-content:center;">Update Password</button>
         </form>
     </div>
 </div>
@@ -1106,7 +1179,7 @@ window.onclick = function(e) {
         if(sBody) sBody.classList.remove('show');
     }
     if (!e.target.closest('.dropdown')) {
-        document.querySelectorAll('.dropdown-content').forEach(el => el.classList.remove('show'));
+        dismissAccountMenu();
     }
     if (e.target.classList.contains('modal-backdrop')) {
         e.target.style.display = 'none';
@@ -1140,11 +1213,29 @@ function openSpecificRate(id, name) {
 
 function openModal(id) { document.getElementById(id).style.display = 'flex'; }
 function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+function dismissAccountMenu() {
+    document.querySelectorAll('.action-row .dropdown-content.show').forEach(el=>{
+        if(el.hidePopover && el.matches(':popover-open'))el.hidePopover();
+        el.classList.remove('show');
+    });
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')dismissAccountMenu()});
+window.addEventListener('resize',dismissAccountMenu);
+document.addEventListener('click',e=>{ if(e.target.closest('.dropdown-content button'))dismissAccountMenu(); });
 function toggleDrop(btn) {
     let content = btn.nextElementSibling;
-    let all = document.querySelectorAll('.dropdown-content');
-    all.forEach(el => { if(el !== content) el.classList.remove('show'); });
-    content.classList.toggle('show');
+    const already=content.classList.contains('show');
+    dismissAccountMenu();
+    if (!already) {
+        if (content.showPopover) {
+            content.popover='manual';
+            content.showPopover();
+        }
+        content.classList.add('show');
+        const r=btn.getBoundingClientRect();
+        content.style.left=Math.max(10,Math.min(innerWidth-230,r.right-220))+'px';
+        content.style.top=Math.max(10,Math.min(innerHeight-content.offsetHeight-10,r.bottom+6))+'px';
+    }
 }
 
 function openEdit(u) {
@@ -1152,6 +1243,7 @@ function openEdit(u) {
     document.getElementById('edit_name').value = u.name;
     document.getElementById('edit_email').value = u.email;
     document.getElementById('edit_role').value = u.role || 'user';
+    document.getElementById('edit_role').disabled = !<?=json_encode($isOwner)?> || Number(u.id)===<?=$actorId?>;
     document.getElementById('edit_note').value = u.admin_note;
     document.getElementById('edit_badge').checked = (u.is_verified_badge == 1);
     document.getElementById('edit_email_verified').checked = (u.is_verified == 1);
@@ -1169,7 +1261,6 @@ function openEdit(u) {
 function openBanModal(id, name) { document.getElementById('ban_uid').value = id; document.getElementById('banUserName').innerText = name; openModal('banModal'); }
 function openFunds(id, name) { document.getElementById('fund_uid').value = id; document.getElementById('fundUser').innerText = name; openModal('fundsModal'); }
 function openMail(id, email) { document.getElementById('mail_uid').value = id; document.getElementById('mailUser').innerText = email; openModal('mailModal'); }
-function openPass(id) { document.getElementById('pass_uid').value = id; openModal('passModal'); }
 </script>
 
 <?php include '_footer.php'; ?>

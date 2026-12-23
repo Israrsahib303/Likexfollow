@@ -128,10 +128,24 @@ if (hasPermission('access_settings')) {
     }
     if ($links) array_splice($master_menu,1,0,[['label'=>'Shortcuts','link'=>'#','icon'=>'fa-star','color'=>'#6324ce','children'=>$links]]);
 }
+$pageIcons=[
+    'index'=>'grid','smm_dashboard'=>'chart','smm_orders'=>'order','refill_manager'=>'repeat',
+    'smm_services'=>'layers','smm_categories'=>'grid','providers'=>'globe','api_smm_order_check'=>'code',
+    'smm_logs'=>'order','bulk_edit'=>'edit','sub_dashboard'=>'chart','products'=>'bag','categories'=>'grid',
+    'variations'=>'sliders','orders'=>'order','digital_orders'=>'inbox','downloads_manager'=>'down',
+    'crypto_orders'=>'order','crypto_exchanges'=>'repeat','crypto_settings'=>'sliders','users'=>'user',
+    'staff_manager'=>'shield','payments'=>'wallet','methods'=>'sliders','tickets'=>'support','broadcast'=>'send',
+    'push_notifications'=>'message','whatsapp_leads'=>'user','promo_codes'=>'bookmark','wheel_prizes'=>'spark',
+    'flash_manage'=>'clock','card_designer'=>'palette','blog_manager'=>'edit','site_seo'=>'search','ai_manager'=>'spark',
+    'theme_editor'=>'palette','rental_manager'=>'globe','admin_menu_manager'=>'sliders','inbox'=>'inbox',
+    'manage_audio'=>'sound','tutorials'=>'play','testimonials'=>'message','menus'=>'menu','settings'=>'sliders',
+    'system_controls'=>'grid','google_settings'=>'user','security'=>'shield','vpn_settings'=>'globe','secure_vault'=>'lock',
+    'reports'=>'chart','cron_jobs'=>'clock','activity_log'=>'order','updates_log'=>'layers'
+];
 foreach ($master_menu as $group) {
     $ico=$lfGroups[$group['label']]??'spark';
     foreach (($group['children']??[])?:[$group] as $entry) {
-        if ($entry['link']!=='#') $lfMenus[$entry['link']]=[$ico,$entry['label'],$group['label']];
+        if ($entry['link']!=='#') $lfMenus[$entry['link']]=[$pageIcons[pathinfo($entry['link'],PATHINFO_FILENAME)]??$ico,$entry['label'],$group['label']];
     }
 }
 $lfMenus['../index.php']=['home','Visit website','Open the public homepage'];
@@ -330,7 +344,7 @@ $lfMenus['../index.php']=['home','Visit website','Open the public homepage'];
                     ?>
                     <li>
                         <a href="<?= $sub['link'] ?>" class="<?= $sub_active ?>">
-                            <?=lfIcon('arrow',14)?>
+                            <?=lfIcon($pageIcons[pathinfo($sub['link'],PATHINFO_FILENAME)]??'arrow',16)?>
                             <?= htmlspecialchars($sub['label']) ?>
                         </a>
                     </li>

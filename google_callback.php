@@ -72,7 +72,7 @@ if ($valid && isset($_GET['code'])) {
                     mobile_redirect("login.php?banned=1&email=" . urlencode($email));
                 }
                 
-                if ($user['is_admin'] || in_array($user['role']??'',['admin','staff'],true)) mobile_redirect('boss_login.php');
+                if ($user['is_admin'] || ($user['role']??'')==='admin') mobile_redirect('boss_login.php');
                 if (!empty($user['google_id']) && $user['google_id']!==$google_id) mobile_redirect('login.php?error=google_failed');
                 // USER EXISTS -> LOGIN
                 if (empty($user['google_id'])) {

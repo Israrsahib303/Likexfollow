@@ -14,14 +14,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $otp_input = trim($_POST['otp']);
     
     // Check OTP
-    $stmt = $db->prepare("SELECT * FROM users WHERE id = ? AND otp_code = ? AND otp_expiry > NOW()");
+    $stmt = $db->prepare("SELECT * FROM users WHERE id = ? AND otp_code = ? AND otp_expiry > NOW() AND status='active' AND role<>'admin' AND is_admin=0");
     $stmt->execute([$user_id, $otp_input]);
     $user = $stmt->fetch();
 
     if ($user) {
         // --- 4. OTP MATCHED! LOGIN SUCCESS ---
         
-        // Setup Real Session
+        session_regenerate_id(true);
         $_SESSION['user_id'] = $user['id'];
         $_SESSION['email'] = $user['email'];
         $_SESSION['is_admin'] = $user['is_admin'];

@@ -24,3 +24,12 @@
 .il-site .il-support .is-mine small{display:block;text-align:right}
 .il-site .il-support form[hidden]{display:none!important}
 .il-site .il-support .is-messages:empty{display:none}
+
+@media(max-width:540px){
+ .il-site .il-support{margin-top:0;gap:8px}
+ .il-site .il-support .is-messages{gap:12px;margin:8px 0}
+ .il-site .il-support .is-compose{margin:10px 0 0;gap:10px}
+ .il-site .il-support #is-reply textarea{height:77px}
+ .il-site .il-support .is-back{padding-block:3px}
+ .il-site .il-support #is-thread{margin:10px 0 4px}
+}

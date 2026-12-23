@@ -11,7 +11,7 @@ try {
     $stmt_stats = $db->prepare("
         SELECT 
             COUNT(*) as total_orders,
-            SUM(charge) as total_spend,
+            SUM(charge-COALESCE(refund_paid,0)) as total_spend,
             SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_count,
             SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) as progress_count,
             SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed_count,
@@ -48,7 +48,7 @@ try {
     $stmt_graph = $db->prepare("
         SELECT 
             DATE(created_at) as order_date, 
-            SUM(charge) as total_spend
+            SUM(charge-COALESCE(refund_paid,0)) as total_spend
         FROM smm_orders
         WHERE user_id = ? AND created_at >= CURDATE() - INTERVAL 7 DAY
         GROUP BY DATE(created_at)
@@ -76,18 +76,8 @@ try {
     }
     $graph_values = array_values($dates);
 
-    // D. New Feature: Refill Monitor (Point #4)
-    // Count completed orders that have refill enabled in service settings
-    $stmt_refill = $db->prepare("
-        SELECT COUNT(o.id) 
-        FROM smm_orders o 
-        JOIN smm_services s ON o.service_id = s.id 
-        WHERE o.user_id = ? 
-        AND o.status = 'completed' 
-        AND s.has_refill = 1
-    ");
-    $stmt_refill->execute([$user_id]);
-    $refill_available_count = $stmt_refill->fetchColumn();
+    require_once __DIR__.'/../includes/history.php';
+    $refill_available_count=(new OrderHistory($db,$user_id,['status'=>'refill']))->count();
 
 } catch (PDOException $e) {
     $error = "Failed to load stats: " . $e->getMessage();
@@ -362,7 +352,7 @@ h3.h-md { font-size: 20px; font-weight: 700; color: var(--text); letter-spacing:
                 <span><?php echo $refill_available_count; ?> Orders available for refill</span>
             </div>
         </div>
-        <a href="smm_history.php?filter=refill" class="rm-btn">Check Now</a>
+        <a href="smm_history.php?status=refill" class="rm-btn">Check Now</a>
     </div>
 
     <div class="quick-actions fade-in-up d-1">

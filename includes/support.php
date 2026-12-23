@@ -12,7 +12,7 @@ final class SupportInbox {
         $permissions=json_decode($actor['permissions']??'[]',true);
         if (!is_array($permissions)) $permissions=[];
         $admin=$actor['role']==='admin';
-        if ($staff && !$admin && (!$actor['is_admin'] || $actor['role']!=='staff' ||
+        if ($staff && !$admin && ($actor['role']!=='staff' ||
               !array_intersect(['view_tickets','reply_tickets'],$permissions))) throw new DomainException('Access denied.');
         $this->canReply=!$staff || $admin || in_array('reply_tickets',$permissions,true);
         $this->canSeeOrders=!$staff || $admin || in_array('view_orders',$permissions,true);

@@ -60,6 +60,17 @@ function lfLogo(): string {
 }
 function lfIcon(string $name,int $size=22): string {
     static $paths=[
+        'palette'=>'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3-1-2 .2-3 2-3h2c3 0 4-2 4-4 0-4-4-8-9-8ZM7 12h.4M9 8h.4M13 7h.4M17 10h.4',
+        'globe'=>'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18Z',
+        'sliders'=>'M3 7h6m4 0h8M3 17h10m4 0h4M9 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+        'inbox'=>'M3 12l4-8h10l4 8v7H3zM3 12h5l2 3h4l2-3h5',
+        'sound'=>'M3 10v4M7 6v12M12 3v18M17 6v12M21 10v4',
+        'play'=>'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 8l6 4-6 4V8Z',
+        'message'=>'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 3V6a2 2 0 0 1 2-2ZM8 9h8M8 13h5',
+        'shield'=>'M12 3l8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6l8-3ZM8.5 12l2.5 2.5 4.5-5',
+        'lock'=>'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',
+        'edit'=>'M4 16 16 4l4 4L8 20H4v-4ZM13 7l4 4M13 20h7',
+        'bookmark'=>'M6 4h12v17l-6-4-6 4V4Z',
         'copy'=>'M8 8h13v13H8zM4 16H3V3h13v1',
         'repeat'=>'M3 11a9 9 0 1 1 2.5 7M3 4v7h7',
         'close'=>'m6 6 12 12M6 18 18 6','arrow'=>'M4 12h16m-6-6 6 6-6 6','out'=>'M5 19 19 5M5 5h14v14',

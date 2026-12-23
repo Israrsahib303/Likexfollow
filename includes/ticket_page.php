@@ -1,6 +1,7 @@
 <?php
 if (!isset($staffInbox)) { http_response_code(404); exit; }
 require_once __DIR__.'/support.php';
+$panelInbox=$panelInbox??false;
 header('Cache-Control: private, no-store');
 try {
     $inbox=new SupportInbox($db,(int)$_SESSION['user_id'],$staffInbox);
@@ -15,6 +16,8 @@ if (!is_string($state) || !isset(SupportInbox::STATES[$state])) $state='all';
 $q=mb_substr(trim((string)($_GET['q']??'')),0,120);
 $ticketPage=max(1,(int)($_GET['page']??1));
 $query=['q'=>$q,'state'=>$state,'page'=>$ticketPage];
+$scope=$staffInbox && !$panelInbox?['desk'=>'1']:[];
+$query+=$scope;
 $url=static fn(array $args=[])=>'tickets.php?'.http_build_query($args+$query);
 $notice='';
 $ticket=null;
@@ -25,7 +28,13 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['action'])) {
         if (!verifyCsrfToken((string)($_POST['csrf_token']??''))) throw new DomainException('Refresh the page and try again.');
         $action=(string)$_POST['action'];
         $saved=$inbox->submit($action,$ticketId,(string)($_POST['message']??''),(string)($_POST['subject']??''),$orderId);
-        if ($staffInbox) logActivity('tickets',"Ticket #$saved · $action");
+        if ($panelInbox) logActivity('tickets',"Ticket #$saved · $action");
+        elseif ($staffInbox) {
+            try {
+                lfQuery($db,"INSERT INTO admin_logs(admin_id,action_type,description,ip_address) VALUES(?,'tickets',?,?)",
+                    [$_SESSION['user_id'],"Ticket #$saved · $action",$_SERVER['REMOTE_ADDR']??'']);
+            } catch (Throwable $e) {error_log('Ticket update could not be logged.');}
+        }
         header('Location: '.$url(['id'=>$saved]),true,303);exit;
     } catch (Throwable $e) {
         $notice=$e instanceof DomainException?$e->getMessage():'Unable to confirm your update. Check the conversation before retrying.';
@@ -48,7 +57,7 @@ if (!$ticket && !$create) {
 $fragment=isset($_GET['conversation']) && $_SERVER['REQUEST_METHOD']==='GET';
 if ($fragment && !$ticket) {http_response_code(404);exit;}
 if (!$fragment):
-    include __DIR__.($staffInbox?'/../panel/_header.php':'/../user/_smm_header.php');
+    include __DIR__.($panelInbox?'/../panel/_header.php':'/../user/_smm_header.php');
 ?>
 <link rel="stylesheet" href="<?=lfE(lfAsset('assets/css/support.css'))?>">
 <section class="il-wrap il-work-list il-support">
@@ -82,7 +91,11 @@ if (!$fragment):
                 <h1 class="il-heading"><?=$staffInbox?'Support inbox':'My tickets'?></h1></div>
             <?php if (!$staffInbox):?><a href="tickets.php?new=1" class="il-action"><?=lfIcon('plus',16)?> New ticket</a><?php endif;?>
         </div>
+        <?php if (!empty($canWorkTickets)):?>
+            <a class="il-light" href="<?=$staffInbox?'tickets.php':'tickets.php?desk=1'?>"><?=lfIcon('support',18)?> <?=$staffInbox?'My tickets':'Open support inbox'?></a>
+        <?php endif;?>
         <form class="il-ledger-filter">
+            <?php if ($scope):?><input type="hidden" name="desk" value="1"><?php endif;?>
             <input type="search" maxlength="120" name="q" value="<?=lfE($q)?>" aria-label="Search tickets" placeholder="<?=$staffInbox?'Email, ticket, order or subject':'Ticket, order or subject'?>">
             <select name="state" aria-label="Ticket status">
                 <?php foreach (SupportInbox::STATES as $key=>$label):?><option value="<?=$key?>" <?=$state===$key?'selected':''?>><?=$label?></option><?php endforeach;?>
@@ -90,7 +103,7 @@ if (!$fragment):
             <button class="il-action"><?=lfIcon('search',16)?> Filter</button>
         </form>
         <div class="is-line"><span><?=number_format($total)?> <?=$total===1?'ticket':'tickets'?></span>
-            <?php if ($state!=='all' || $q!==''):?><a href="tickets.php">Clear filters</a><?php endif;?>
+            <?php if ($state!=='all' || $q!==''):?><a href="<?=lfE($url(['page'=>1,'state'=>'all','q'=>'']))?>">Clear filters</a><?php endif;?>
         </div>
         <?php if (!$tickets):?><div class="il-panel il-empty"><?=lfIcon('support',30)?><h2>No tickets here</h2>
             <?php if (!$staffInbox):?><p>For help with an order, choose Support in your order history.</p>
@@ -113,7 +126,9 @@ if (!$fragment):
         <div class="il-panel">
             <span class="il-kicker">Ticket #<?=$ticketId?></span><h1 class="il-heading"><?=lfE($ticket['subject'])?></h1>
             <?php if ($staffInbox):?><small><?=lfE($ticket['email'])?></small><?php endif;?>
-            <?php if ($ticket['smm_order_id'] && $inbox->canSeeOrders):?>
+            <?php if ($ticket['smm_order_id'] && $staffInbox && (!$panelInbox || !$inbox->canSeeOrders)):?>
+                <p>Order #<?=(int)$ticket['smm_order_id']?></p>
+            <?php elseif ($ticket['smm_order_id'] && $inbox->canSeeOrders):?>
                 <p><a href="<?=$staffInbox?'smm_orders.php':'smm_history.php'?>?search=<?=(int)$ticket['smm_order_id']?>">Order #<?=(int)$ticket['smm_order_id']?> <?=lfIcon('arrow',15)?></a></p>
             <?php endif;?>
 <?php endif; endif;?>
@@ -155,4 +170,4 @@ if (!$fragment):
         </div>
     <?php endif;?>
 </section>
-<?php include __DIR__.($staffInbox?'/../panel/_footer.php':'/../user/_smm_footer.php'); endif;
+<?php include __DIR__.($panelInbox?'/../panel/_footer.php':'/../user/_smm_footer.php'); endif;

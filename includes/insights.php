@@ -70,7 +70,7 @@ function lfBuyerLinks(): array {
         'smm_history.php'=>['order','Order history','Track orders or request a refill'],
         'add-funds.php'=>['wallet','Add funds','Deposit to your wallet'],
         'wallet.php'=>['chart','Wallet activity','Review credits, debits and refunds'],
-        'favorites.php'=>['spark','Saved services','Your personal shortlist'],
+        'favorites.php'=>['bookmark','Saved services','Your personal shortlist'],
         'mass_order.php'=>['layers','Mass order','Submit multiple orders'],
         'smm_dashboard.php'=>['chart','Order analytics','Check delivery progress'],
         'sub_dashboard.php'=>['bag','Subscriptions','Explore digital plans'],

@@ -149,7 +149,16 @@ function isLoggedIn() {
 }
 
 function isAdmin() {
-    return (isLoggedIn() && isset($_SESSION['is_admin']) && $_SESSION['is_admin'] == 1);
+    if (!isLoggedIn() || empty($_SESSION['is_admin'])) return false;
+    global $db;
+    static $verified=[];
+    $id=(int)$_SESSION['user_id'];
+    if (!isset($verified[$id])) {
+        $stmt=$db->prepare("SELECT id FROM users WHERE id=? AND status='active' AND (role='admin' OR (role='staff' AND is_admin=1))");
+        $stmt->execute([$id]);
+        $verified[$id]=(bool)$stmt->fetchColumn();
+    }
+    return $verified[$id];
 }
 
 function requireLogin() {

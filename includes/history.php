@@ -5,7 +5,7 @@ final class OrderHistory {
     public const STATES=[
         'all'=>'All statuses','active'=>'Active','pending'=>'Pending','processing'=>'Processing',
         'in_progress'=>'In progress','completed'=>'Completed','partial'=>'Partial',
-        'cancelled'=>'Cancelled','refunded'=>'Refunded'
+        'cancelled'=>'Cancelled','refunded'=>'Refunded','refill'=>'Refill available'
     ];
     public readonly string $status;
     public readonly string $term;
@@ -15,10 +15,15 @@ final class OrderHistory {
     public function __construct(private PDO $db,private int $uid,array $query) {
         $this->args=[$uid];
         $this->term=is_string($query['search']??null)?mb_substr(trim($query['search']),0,120):'';
-        $status=$query['status']??'all';
+        $status=$query['status']??(($query['filter']??'')==='refill'?'refill':'all');
         $this->status=is_string($status) && isset(self::STATES[$status])?$status:'all';
         if ($this->status==='active') {
             $this->from.=" AND o.status IN ('pending','processing','in_progress')";
+        } elseif ($this->status==='refill') {
+            $this->from.=" AND o.status='completed' AND s.has_refill=1 AND COALESCE(o.provider_order_id,'') NOT IN ('','0')
+                AND COALESCE(o.last_refill_request_at,o.completed_at,o.updated_at)<=NOW()-INTERVAL 24 HOUR
+                AND NOT EXISTS (SELECT 1 FROM refill_requests r WHERE r.user_id=o.user_id AND r.order_id=o.id
+                    AND r.status IN ('Pending','Refilling'))";
         } elseif ($this->status!=='all') {
             $this->from.=' AND o.status=?';
             $this->args[]=$this->status;
