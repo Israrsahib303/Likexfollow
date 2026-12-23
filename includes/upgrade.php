@@ -13,6 +13,7 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
             }
         } finally { $db->exec('SET FOREIGN_KEY_CHECKS=1'); }
         $defs = [
+            'tickets'=>['smm_order_id'=>'INT DEFAULT NULL'],
             'smm_orders'=>[
                 'provider_id'=>'INT DEFAULT 0','cost'=>'DECIMAL(15,4) DEFAULT 0','api_error'=>'TEXT',
                 'service_name'=>'VARCHAR(255)','comments'=>'TEXT','last_refill_request_at'=>'DATETIME',
@@ -68,6 +69,13 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
         if (!in_array('lf_queue',$keys,true)) $db->exec('ALTER TABLE smm_orders ADD KEY lf_queue(status,dispatch_state,next_check_at,id)');
         if (!in_array('lf_created',$keys,true)) $db->exec('ALTER TABLE smm_orders ADD KEY lf_created(created_at)');
         if (!in_array('lf_buyer_date',$keys,true)) $db->exec('ALTER TABLE smm_orders ADD KEY lf_buyer_date(user_id,created_at)');
+        foreach (['tickets'=>['lf_buyer_tickets'=>'user_id,updated_at,id','lf_box'=>'status,updated_at,id'],
+                  'ticket_messages'=>['lf_thread'=>'ticket_id,id']] as $table=>$indexes) {
+            $existing=$db->query("SHOW INDEX FROM $table")->fetchAll(PDO::FETCH_COLUMN,2);
+            foreach ($indexes as $name=>$cols) {
+                if (!in_array($name,$existing,true)) $db->exec("ALTER TABLE $table ADD KEY $name ($cols)");
+            }
+        }
         // Never infer a previous refund or change a legacy balance.
         $db->exec("UPDATE smm_orders SET dispatch_state='review', api_error='Confirm previous provider acceptance' WHERE status='pending' AND COALESCE(provider_order_id,'') NOT IN ('','0') AND dispatch_state='ready'");
         $db->exec("UPDATE site_seo SET page_url=CONCAT('/',page_name) WHERE page_url IS NULL AND page_name LIKE '%.php'");

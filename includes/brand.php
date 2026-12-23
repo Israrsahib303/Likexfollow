@@ -6,6 +6,12 @@ function lfE($value): string {
 function lfBase(string $path=''): string {
     return rtrim(SITE_URL,'/').'/'.ltrim($path,'/');
 }
+// Cache each shared asset by its deployed content, even when an archive preserves timestamps.
+function lfAsset(string $path): string {
+    static $versions=[];
+    $versions[$path]??=substr(hash_file('sha256',__DIR__.'/../'.$path),0,12);
+    return lfBase($path.'?v='.$versions[$path]);
+}
 function lfBrandDefaults(): array {
     return [
         'site_name'=>'Israr Liaqat','owner_name'=>'Israr Liaqat','site_logo'=>'','site_favicon'=>'',
@@ -54,6 +60,8 @@ function lfLogo(): string {
 }
 function lfIcon(string $name,int $size=22): string {
     static $paths=[
+        'copy'=>'M8 8h13v13H8zM4 16H3V3h13v1',
+        'repeat'=>'M3 11a9 9 0 1 1 2.5 7M3 4v7h7',
         'close'=>'m6 6 12 12M6 18 18 6','arrow'=>'M4 12h16m-6-6 6 6-6 6','out'=>'M5 19 19 5M5 5h14v14',
         'menu'=>'M3 6h18M3 12h18M3 18h18','plus'=>'M12 4v16m-8-8h16',
         'moon'=>'M20.7 13.8A9 9 0 0 1 10.2 3.3 9 9 0 1 0 20.7 13.8Z',
@@ -85,6 +93,12 @@ function lfDesignHead(string $area='public'): void {
     $sent=true;
     $b=lfBrand();
     $font=$b['ui_font']==='System'?'system-ui':$b['ui_font'];
+    $fonts=in_array($font,['Inter','Manrope','Outfit'],true)?[$font]:[];
+    if ($area==='admin' && basename($_SERVER['SCRIPT_NAME'])==='theme_editor.php') $fonts=['Inter','Manrope','Outfit'];
+    if ($fonts) {
+        $families=array_map(static fn($f)=>'family='.$f.':wght@400;500;600;700;800',$fonts);
+        echo '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?'.implode('&amp;',$families).'&amp;display=swap">';
+    }
     $vars=['primary'=>'theme_primary','deep'=>'theme_hover','accent'=>'theme_accent','canvas'=>'bg_color',
         'paper'=>'card_color','ink'=>'text_color','muted'=>'text_muted_color'];
     $styles='--il-r:'.$b['ui_radius'].'px;--il-font:'.$font.',system-ui,sans-serif;';
@@ -95,9 +109,9 @@ function lfDesignHead(string $area='public'): void {
     if ($area==='admin' || $area==='customer') echo '<meta name="robots" content="noindex,nofollow">';
     echo '<style>html:root{'.$styles.'}</style>';
     $cfg=['mode'=>$b['theme_default']==='dark'?'dark':'light','area'=>$area,'motion'=>$b['ui_motion']==='1','base'=>lfBase()];
-    if (in_array($area,['customer','admin'],true)) echo '<link rel="stylesheet" href="'.$base.'assets/css/workspace.css?v=5">';
+    if (in_array($area,['customer','admin'],true)) echo '<link rel="stylesheet" href="'.lfE(lfAsset('assets/css/workspace.css')).'">';
     echo '<script>window.ilConfig='.json_encode($cfg,JSON_HEX_TAG|JSON_HEX_AMP).';</script>';
-    echo '<script src="'.$base.'assets/js/brand.js?v=5"></script><link rel="stylesheet" href="'.$base.'assets/css/brand.css?v=5">';
+    echo '<script src="'.lfE(lfAsset('assets/js/brand.js')).'"></script><link rel="stylesheet" href="'.lfE(lfAsset('assets/css/brand.css')).'">';
 }
 function lfPublicNav(): void {
     $paths=['index.php'=>'Home','services.php'=>'Services','products.php'=>'Store','about.php'=>'About','blog.php'=>'Articles','contact.php'=>'Contact'];

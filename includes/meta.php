@@ -50,8 +50,8 @@ function lfStart(PDO $db,array $details=[]): void {
     $base=lfE(lfBase());
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
     echo lfMeta($db,$page,$details);
-    echo '<link href="'.$base.'assets/css/lf.css?v=5" rel="stylesheet"><link href="'.$base.'assets/css/public.css?v=5" rel="stylesheet">';
-    echo '<script defer src="'.$base.'assets/js/lf.js?v=5"></script>';
+    echo '<link href="'.lfE(lfAsset('assets/css/lf.css')).'" rel="stylesheet"><link href="'.lfE(lfAsset('assets/css/public.css')).'" rel="stylesheet">';
+    echo '<script defer src="'.lfE(lfAsset('assets/js/lf.js')).'"></script>';
     lfDesignHead();
     echo '</head><body class="il-public">';
     lfPublicNav();

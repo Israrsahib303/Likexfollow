@@ -347,8 +347,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         }
 
     </style>
-<link rel="stylesheet" href="<?=sanitize(SITE_URL)?>/assets/css/lf.css?v=1">
-    <script defer src="<?=sanitize(SITE_URL)?>/assets/js/lf.js?v=1"></script>
+<link rel="stylesheet" href="<?=lfE(lfAsset('assets/css/lf.css'))?>">
+    <script defer src="<?=lfE(lfAsset('assets/js/lf.js'))?>"></script>
 <?php  if(defined('SITE_URL')) lfDesignHead('auth'); ?></head>
 <body>
 

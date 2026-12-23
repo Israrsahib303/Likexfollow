@@ -128,7 +128,6 @@ function lfAdminGroups(): array {
             ['label' => 'Cron Jobs', 'link' => 'cron_jobs.php', 'icon' => 'fa-clock'],
             ['label' => 'Activity Log', 'link' => 'activity_log.php', 'icon' => 'fa-clipboard-list'],
             ['label' => 'Update Logs', 'link' => 'updates_log.php', 'icon' => 'fa-sync'],
-            ['label' => 'GitHub Sync', 'link' => 'github_sync.php', 'icon' => 'fa-code-branch']
         ]
     ]
 ];

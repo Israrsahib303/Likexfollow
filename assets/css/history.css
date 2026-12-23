@@ -1,0 +1,53 @@
+.il-site .il-history{max-width:900px;color:var(--il-ink);padding-bottom:76px;font:400 15px/1.45 var(--il-font)}
+.il-history .il-section-head{flex-wrap:wrap;gap:12px;margin-bottom:3px}
+.il-history .il-heading{font-size:clamp(26px,4vw,38px);margin:4px 0 0;letter-spacing:-.05em}
+.il-history .il-ledger-filter input{flex:3 1 230px}
+.il-history :is(.il-action,.il-light){font-size:14px;padding:11px 15px;min-height:44px;border-radius:min(15px,var(--il-r))}
+.il-history a{text-decoration:none}
+#history-sync{font-size:12px;color:var(--il-muted);display:inline-flex;align-items:center;gap:6px}
+#history-sync:empty{display:none}
+#history-sync::before{width:7px;height:7px;background:var(--il-tone);border-radius:7px;content:"";box-shadow:0 0 0 4px var(--il-glow);margin:0 4px}
+#history-results{display:grid;gap:15px;grid-template-columns:minmax(0,1fr)}
+.il-history :is(.oh-line,.oh-tools,.oh-more){display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.il-history :is(.oh-summary,.oh-numbers){display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:8px;text-align:center}
+.il-history .oh-summary{color:#fff;background:var(--il-grad);padding:clamp(16px,3vw,24px) 10px;position:relative;overflow:hidden;isolation:isolate}
+.il-history .oh-summary::before{position:absolute;content:"";width:175px;height:175px;top:-120px;right:-45px;border-radius:50%;box-shadow:0 0 0 23px #fff1,0 0 0 49px #fff1,0 0 0 78px #fff1;z-index:-1}
+.il-history :is(.oh-summary,.oh-numbers)>div{display:grid;gap:4px;min-width:0;align-content:center;overflow-wrap:anywhere}
+.il-history .oh-summary>div+div{border-left:1px solid #fff4}
+.il-history .oh-summary small{color:inherit;font-weight:550;font-size:clamp(11px,2.8vw,14px)}
+.il-history .oh-summary strong{font-size:clamp(15px,4vw,23px);line-height:1.1;letter-spacing:-.04em}
+.il-history .oh-summary-line{font-size:14px;font-weight:600;color:var(--il-muted)}
+.il-history .oh-summary-line a,.il-history .oh-tools a,.il-history .oh-card button:not(.il-light){color:var(--il-tone)}
+.il-history .oh-card{padding:clamp(16px,3vw,23px);display:grid;gap:10px;overflow-wrap:anywhere}
+.il-history .oh-card button:not(.il-light){cursor:pointer;padding:0;border:none;background:transparent;font:inherit;min-height:32px}
+.il-history :is(.oh-tools a,.oh-card button,.oh-state){display:inline-flex;gap:5px;align-items:center;justify-content:center}
+.il-history .oh-state{color:var(--il-tone);background:var(--il-glow);border-radius:20px;padding:5px 10px;font-size:12px;font-weight:650}
+.il-history .oh-id{font-weight:650!important}
+.il-history .oh-title h2{flex:1 1 135px;min-width:0;font-size:clamp(17px,3vw,21px);letter-spacing:-.035em;color:var(--il-ink);margin:0}
+.il-history .oh-title strong{color:var(--il-tone);font-size:16px}
+.il-history .oh-caption,.il-history p{color:var(--il-muted);font-size:13px;margin:0}
+.il-history .oh-progress{font-size:13px;color:var(--il-tone);margin-top:4px}
+.il-history progress{flex:1;min-width:0;appearance:none;height:8px;border-radius:20px;border:0;overflow:hidden;background:var(--il-glow);accent-color:var(--il-primary)}
+.il-history progress::-webkit-progress-bar{background:var(--il-glow)}
+.il-history progress::-webkit-progress-value{background:var(--il-grad);border-radius:inherit}
+.il-history progress::-moz-progress-bar{background:var(--il-grad)}
+.il-history .oh-numbers{grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--il-rule);padding:5px 0 15px}
+.il-history .oh-numbers small{font-size:12px;font-weight:500;color:var(--il-muted)}
+.il-history .oh-tools{gap:6px;font-size:13px;font-weight:600}
+.il-history .oh-tools a{padding-block:8px}
+.il-history .oh-tools :is(a,button):hover{text-decoration:underline}
+.il-history .oh-more{justify-content:flex-start}
+.il-history .oh-more form{margin:0}
+.il-history .oh-more button:disabled{opacity:.73}
+@media(min-width:670px){
+ .il-history .oh-tools{justify-content:flex-start;gap:22px}
+ .il-history .oh-more{justify-content:flex-end}
+}
+@media(max-width:540px){
+ .il-history .il-ledger-filter input{flex-basis:100%}
+ .il-history .il-ledger-filter select{flex:1 1 145px}
+ .il-history .il-ledger-filter button[name=csv]{flex-basis:100%;padding:6px;min-height:37px}
+ .il-history .oh-more>*{flex:1 1 auto}
+ .il-history .oh-more button{width:100%}
+ .il-history .il-section-head .il-action{padding:10px 12px}
+}

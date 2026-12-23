@@ -141,5 +141,5 @@ include '_header.php';
 <p>Site address <b><?=lfE(SITE_URL)?></b></p>
 <p>On a domain move, update SITE_URL in includes/config.php and the Google callback address.</p>
 </aside></section>
-<script src="../assets/js/editor.js?v=1"></script>
+<script src="<?=lfE(lfAsset('assets/js/editor.js'))?>"></script>
 <?php include '_footer.php';

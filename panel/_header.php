@@ -102,6 +102,13 @@ $raw_master_menu=lfAdminGroups();
 // FILTER THE MENU BASED ON PERMISSIONS
 $master_menu = [];
 foreach ($raw_master_menu as $menu) {
+    if ($menu['label']==='Users & Staff' && !$is_super_admin) {
+        $visible=checkCategoryVisible($menu['label'],$admin_perms,false);
+        $tickets=(bool)array_intersect(['view_tickets','reply_tickets'],$admin_perms);
+        $menu['children']=array_values(array_filter($menu['children'],static fn($p)=>$p['link']==='tickets.php'?$tickets:$visible));
+        if ($menu['children']) $master_menu[]=$menu;
+        continue;
+    }
     if ($menu['label'] === 'Dashboard' || checkCategoryVisible($menu['label'], $admin_perms, $is_super_admin)) {
         $master_menu[] = $menu;
     }
@@ -268,8 +275,8 @@ $lfMenus['../index.php']=['home','Visit website','Open the public homepage'];
             .page-content-wrapper { padding: 15px; padding-top: 70px; } 
         }
     </style>
-<link rel="stylesheet" href="<?=sanitize(SITE_URL)?>/assets/css/lf.css?v=1">
-    <script defer src="<?=sanitize(SITE_URL)?>/assets/js/lf.js?v=1"></script>
+<link rel="stylesheet" href="<?=lfE(lfAsset('assets/css/lf.css'))?>">
+    <script defer src="<?=lfE(lfAsset('assets/js/lf.js'))?>"></script>
 <?php lfDesignHead('admin'); ?>
 </head>
 <body class="lf-admin">

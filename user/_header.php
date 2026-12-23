@@ -113,7 +113,7 @@ $menu_items=lfMenu($db,$is_public_page??false);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
     <title><?=lfE(lfBrand()["site_name"])?> · Dashboard</title>
-    <link rel="stylesheet" href="../assets/css/smm_style.css?v=4.0">
+    <link rel="stylesheet" href="<?=lfE(lfAsset('assets/css/smm_style.css'))?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     
@@ -273,8 +273,8 @@ $menu_items=lfMenu($db,$is_public_page??false);
         .wt-btn { width: 100%; padding: 16px; background: #25D366; color: white; font-weight: 700; border: none; border-radius: 14px; cursor: pointer; font-size: 1rem; }
         <?php endif; ?>
     </style>
-<link rel="stylesheet" href="<?=sanitize(SITE_URL)?>/assets/css/lf.css?v=1">
-    <script defer src="<?=sanitize(SITE_URL)?>/assets/js/lf.js?v=1"></script>
+<link rel="stylesheet" href="<?=lfE(lfAsset('assets/css/lf.css'))?>">
+    <script defer src="<?=lfE(lfAsset('assets/js/lf.js'))?>"></script>
 <?php lfDesignHead('customer'); ?>
 </head>
 <body class="smm-app-theme">

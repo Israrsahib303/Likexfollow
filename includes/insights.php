@@ -45,7 +45,7 @@ function lfChart(array $series,bool $personal=false): void {
         <small class="il-note">Totals include completed and partial orders after recorded refunds, grouped by order date.</small>
         <script type="application/json" id="il-series"><?=json_encode($series,JSON_HEX_TAG|JSON_INVALID_UTF8_SUBSTITUTE)?></script>
     </section>
-    <script defer src="<?=lfE(lfBase('assets/js/activity.js?v=1'))?>"></script>
+    <script defer src="<?=lfE(lfAsset('assets/js/activity.js'))?>"></script>
     <?php
 }
 function lfBuyerStats(PDO $db,int $uid): array {

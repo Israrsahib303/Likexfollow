@@ -32,7 +32,7 @@ $current_page = $current_page ?? basename($_SERVER['PHP_SELF']);
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.7.1/chart.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     
-    <script src="../assets/js/smm_main.js?v=2.9"></script>
+    <script src="<?=lfE(lfAsset('assets/js/smm_main.js'))?>"></script>
     
     <script>
     document.addEventListener("DOMContentLoaded", () => {

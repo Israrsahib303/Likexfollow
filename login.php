@@ -361,8 +361,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
         @keyframes zoomIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
     </style>
-<link rel="stylesheet" href="<?=sanitize(SITE_URL)?>/assets/css/lf.css?v=1">
-    <script defer src="<?=sanitize(SITE_URL)?>/assets/js/lf.js?v=1"></script>
+<link rel="stylesheet" href="<?=lfE(lfAsset('assets/css/lf.css'))?>">
+    <script defer src="<?=lfE(lfAsset('assets/js/lf.js'))?>"></script>
 <?php  if(defined('SITE_URL')) lfDesignHead('auth'); ?></head>
 <body>
 

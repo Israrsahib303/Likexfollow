@@ -3,6 +3,8 @@
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require_once __DIR__.'/../includes/upgrade.php';
 require_once __DIR__.'/../includes/checkout.php';
+require_once __DIR__.'/../includes/history.php';
+require_once __DIR__.'/../includes/support.php';
 require_once __DIR__.'/../includes/deposits.php';
 require_once __DIR__.'/../includes/fulfilment.php';
 
@@ -44,6 +46,43 @@ expectRefusal(fn()=>$cart->add(['link'=>'https://example.test/other']+$request),
 expectRefusal(fn()=>$cart->add(['expected_amount'=>5]+$order),'price confirmation');
 expectRefusal(fn()=>$cart->add(['quantity'=>10000,'expected_amount'=>4500]+$order),'insufficient funds');
 check((int)$db->query('SELECT COUNT(*) FROM smm_orders')->fetchColumn()===1,'rollback failed order');
+
+$history=new OrderHistory($db,1,['status'=>'active','search'=>'#'.$id]);
+check($history->count()===1 && $history->orders(1)[0]['can_repeat'],'pending history and repeat availability');
+check((new OrderHistory($db,2,[]))->count()===0,'independent customer history');
+check((new OrderHistory($db,1,['search'=>'esign']))->count()===1,'search by service name');
+check((new OrderHistory($db,1,['search'=>'%']))->count()===0,'literal history filters');
+check(OrderHistory::progress($history->orders(1)[0])===[0,1000,0],'pending progress');
+check(OrderHistory::progress(['status'=>'in_progress','quantity'=>50,'remains'=>0])===[null,null,null],'unreported provider counts');
+check(OrderHistory::progress(['status'=>'partial','quantity'=>50,'runs'=>3,'remains'=>60])===[90,60,60],'drip totals');
+$db->exec("UPDATE smm_services SET owner_disabled=1 WHERE id=1");
+check(!$history->orders(1)[0]['can_repeat'],'inactive order retry hidden');
+$db->exec("UPDATE smm_services SET owner_disabled=0 WHERE id=1");
+$buyer=new SupportInbox($db,1);
+$other=new SupportInbox($db,2);
+$ticket=$buyer->submit('new',0,'Can you check my order?','Order issue',$id);
+check((int)$buyer->thread($ticket)['smm_order_id']===$id,'linked order');
+expectRefusal(fn()=>$other->order($id),'order ownership');
+expectRefusal(fn()=>$other->thread($ticket),'conversation ownership');
+expectRefusal(fn()=>$other->submit('reply',$ticket,'Reply'),'reply ownership');
+expectRefusal(fn()=>$buyer->submit('close',$ticket,''),'support closure permission');
+expectRefusal(fn()=>$buyer->submit('new',0,' ','Other'),'blank ticket');
+expectRefusal(fn()=>new SupportInbox($db,1,true),'staff role');
+$db->exec("INSERT INTO users(email,password_hash,role,is_admin,permissions) VALUES('help@example.test','disabled','staff',1,'[\"view_tickets\"]')");
+$agent=(int)$db->lastInsertId();
+$reader=new SupportInbox($db,$agent,true);
+check(!$reader->canReply && !$reader->canSeeOrders && $reader->listing('pending','one@example.test',1)[3]===1,'limited inbox');
+expectRefusal(fn()=>$reader->submit('reply',$ticket,'Message'),'read-only staff');
+lfQuery($db,'UPDATE users SET permissions=? WHERE id=?',[json_encode(['reply_tickets']),$agent]);
+$desk=new SupportInbox($db,$agent,true);
+$desk->submit('reply',$ticket,'Looking into this.');
+check($buyer->thread($ticket)['status']==='answered' && $buyer->messages($ticket)[0][1]['sender']==='admin','staff response');
+$buyer->submit('reply',$ticket,'Thanks.');
+check($desk->thread($ticket)['status']==='pending' && count($desk->messages($ticket)[0])===3,'customer reply');
+$desk->submit('close',$ticket,'');
+check($buyer->listing('closed','#'.$id,1)[3]===1,'closed ticket search');
+expectRefusal(fn()=>$buyer->submit('reply',$ticket,'Later'),'closed conversation');
+$db->exec("DELETE FROM users WHERE email='help@example.test'");
 
 $provider = new class {
     public int $calls=0;

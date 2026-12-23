@@ -1,5 +1,5 @@
 </main> </div> <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script src="../assets/js/main.js?v=<?php echo time(); ?>"></script>
+<script src="<?=lfE(lfAsset('assets/js/main.js'))?>"></script>
 
 <script>
 // --- PWA INSTALL MANAGER (Keep Safe) ---
