@@ -41,6 +41,6 @@
   });
   window.addEventListener('resize',()=>{
     if(innerWidth>1024 && sidebar?.classList.contains('show')) showAdmin(false);
-    if(innerWidth>992 && drawer?.classList.contains('open')) trigger.click();
+    if(innerWidth>1150 && drawer?.classList.contains('open')) trigger.click();
   });
 })();

@@ -12,7 +12,8 @@ if (!function_exists('isAdmin')) {
 require_once __DIR__ . '/../includes/iron_core.php';
 
 // 2. Session DNA Lock Activate Karo (IP & Browser Check)
-activateIronCore(); 
+activateIronCore();
+require_once __DIR__.'/../includes/insights.php'; 
 
 // 🔥 LIVE CURRENCY FIX (PHP Interceptor) 🔥
 if (isset($_GET['set_admin_currency'])) {
@@ -49,7 +50,7 @@ if (isset($_SESSION['user_id'])) {
         $u_data = $u_stmt->fetch(PDO::FETCH_ASSOC);
         
         // Super Admin gets everything inherently OR if permissions JSON is missing but they are an old admin
-        if ($u_data && $u_data['role'] === 'admin' && empty($u_data['permissions'])) {
+        if ($u_data && $u_data['role'] === 'admin') {
             $is_super_admin = true;
         } else if ($u_data) {
             $admin_perms = json_decode($u_data['permissions'] ?? '[]', true);
@@ -191,6 +192,8 @@ $raw_master_menu = [
         'color' => '#14b8a6', 
         'children' => [
             ['label' => 'Brand & appearance', 'link' => 'theme_editor.php', 'icon' => 'fa-palette'],
+            ['label' => 'Rental panels', 'link' => 'rental_manager.php', 'icon' => 'fa-globe'],
+            ['label' => 'Admin shortcuts', 'link' => 'admin_menu_manager.php', 'icon' => 'fa-bars'],
             ['label' => 'Contact inbox', 'link' => 'inbox.php', 'icon' => 'fa-envelope'],
             ['label' => 'Audio Manager', 'link' => 'manage_audio.php', 'icon' => 'fa-music'],
             ['label' => 'Tutorials', 'link' => 'tutorials.php', 'icon' => 'fa-book'],
@@ -234,6 +237,27 @@ foreach ($raw_master_menu as $menu) {
         $master_menu[] = $menu;
     }
 }
+$lfMenus=[];
+$lfGroups=['Dashboard'=>'grid','SMM Panel'=>'layers','Digital Store'=>'bag','Crypto / P2P'=>'wallet',
+           'Users & Staff'=>'user','Marketing Tools'=>'chart','Publishing'=>'order','Site Content'=>'spark',
+           'System Core'=>'code','Maintenance'=>'clock'];
+if (hasPermission('access_settings')) {
+    $links=[];
+    foreach ($db->query("SELECT label,link FROM admin_menus WHERE status=1 ORDER BY sort_order,id") as $entry) {
+        $file=trim($entry['link']);
+        if (!preg_match('/^[a-z0-9_]+\.php$/iD',$file) || !is_file(__DIR__.'/'.$file) || str_starts_with($file,'_')) continue;
+        if (!in_array($file,array_column(array_merge(...array_column($raw_master_menu,'children')),'link'),true)) continue;
+        $links[]=['label'=>$entry['label'],'link'=>$file,'icon'=>'fa-arrow-right'];
+    }
+    if ($links) array_splice($master_menu,1,0,[['label'=>'Shortcuts','link'=>'#','icon'=>'fa-star','color'=>'#6324ce','children'=>$links]]);
+}
+foreach ($master_menu as $group) {
+    $ico=$lfGroups[$group['label']]??'spark';
+    foreach (($group['children']??[])?:[$group] as $entry) {
+        if ($entry['link']!=='#') $lfMenus[$entry['link']]=[$ico,$entry['label'],$group['label']];
+    }
+}
+$lfMenus['../index.php']=['home','Visit website','Open the public homepage'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -380,15 +404,20 @@ foreach ($raw_master_menu as $menu) {
 </head>
 <body class="lf-admin">
 
-    <button type="button" class="mobile-toggle" aria-expanded="false" aria-controls="lf-sidebar" aria-label="Admin menu"><svg viewBox="0 0 24 24" width="23" height="23"><path d="M3 6H21 M3 12H21 M3 18H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <nav class="il-mobile-admin" aria-label="Admin shortcuts">
+        <a href="index.php" aria-label="Panel overview"><?=lfLogo()?></a>
+        <button type="button" class="il-find-btn" data-find aria-label="Find a page"><?=lfIcon('search',18)?></button>
+        <?=lfModeButton()?>
+    </nav>
+    <button type="button" class="mobile-toggle"  aria-expanded="false" aria-controls="lf-sidebar" aria-label="Admin menu"><svg viewBox="0 0 24 24" width="23" height="23"><path d="M3 6H21 M3 12H21 M3 18H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 
-    <div class="lf-admin-shade"></div><div class="sidebar" id="lf-sidebar">
+    <?php lfFinder($lfMenus); ?><div class="lf-admin-shade"></div><div class="sidebar" id="lf-sidebar">
         <div class="sidebar-brand">
             <a href="<?=lfE(lfBase())?>" aria-label="Open website"><?=lfLogo()?></a>
-            <?=lfModeButton()?>
+            <div class="il-desktop-mode"><?=lfModeButton()?></div>
         </div>
 
-        <ul class="nav-links">
+        <div style="padding:5px 14px 0"><button type="button" class="il-tools-find" data-find><?=lfIcon('search',17)?> Search pages <kbd>Ctrl K</kbd></button></div><ul class="nav-links">
             <?php foreach ($master_menu as $index => $menu): 
                 $children = $menu['children'] ?? [];
                 $has_children = !empty($children);
@@ -410,10 +439,10 @@ foreach ($raw_master_menu as $menu) {
             
             <li class="nav-item <?= $child_active ? 'open' : '' ?>" style="animation-delay: <?= $index * 0.06 ?>s;">
                 <a href="<?= $menu_link ?>" class="nav-link <?= ($is_active || $child_active) ? 'active' : '' ?> <?= $toggle_class ?>">
-                    <i class="fa-solid <?= $menu['icon'] ?> icon" style="<?= $color_style ?>"></i>
+                    <span class="il-nav-ico"><?=lfIcon($lfGroups[$menu['label']]??'spark',19)?></span>
                     <span><?= htmlspecialchars($menu['label']) ?></span>
                     <?php if ($has_children): ?>
-                        <i class="fa-solid fa-chevron-down arrow"></i>
+                        <span class="il-nav-ico arrow"><svg width="14" height="14" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6" stroke="currentColor" fill="none" stroke-width="2"/></svg></span>
                     <?php endif; ?>
                 </a>
 
@@ -424,7 +453,7 @@ foreach ($raw_master_menu as $menu) {
                     ?>
                     <li>
                         <a href="<?= $sub['link'] ?>" class="<?= $sub_active ?>">
-                            <i class="fa-solid <?= $sub['icon'] ?>"></i>
+                            <?=lfIcon('arrow',14)?>
                             <?= htmlspecialchars($sub['label']) ?>
                         </a>
                     </li>
@@ -437,36 +466,16 @@ foreach ($raw_master_menu as $menu) {
 
         <div class="sidebar-tools">
             <div class="tool-box">
-                <i class="fas fa-language"></i>
-                <div id="google_translate_element" style="width:100%; overflow:hidden;"></div>
-            </div>
-            
-            <div class="tool-box">
-                <i class="fas fa-coins"></i>
-                <select id="admin_live_currency" onchange="changeAdminCurrency(this.value)">
-                    <?php 
-                    $current_curr = $_COOKIE['site_currency'] ?? 'PKR';
-                    // List of Top/Common World Currencies
-                    $currencies = [
-                        'PKR' => 'PKR - Pakistan', 'USD' => 'USD - US Dollar', 'INR' => 'INR - India',
-                        'EUR' => 'EUR - Euro', 'GBP' => 'GBP - UK Pound', 'AED' => 'AED - UAE',
-                        'SAR' => 'SAR - Saudi', 'BDT' => 'BDT - Bangladesh', 'CAD' => 'CAD - Canada',
-                        'AUD' => 'AUD - Australia', 'TRY' => 'TRY - Turkey', 'CNY' => 'CNY - China',
-                        'JPY' => 'JPY - Japan', 'MYR' => 'MYR - Malaysia', 'IDR' => 'IDR - Indonesia',
-                        'ZAR' => 'ZAR - S. Africa', 'BRL' => 'BRL - Brazil', 'RUB' => 'RUB - Russia',
-                        'AFN' => 'AFN - Afghan', 'NPR' => 'NPR - Nepal', 'LKR' => 'LKR - Sri Lanka',
-                        'KWD' => 'KWD - Kuwait', 'QWD' => 'QWD - Qatar', 'OMR' => 'OMR - Oman'
-                    ];
-                    foreach($currencies as $code => $name) {
-                        $sel = ($current_curr == $code) ? 'selected' : '';
-                        echo "<option value='{$code}' {$sel}>{$name}</option>";
-                    }
-                    ?>
+                <?=lfIcon('wallet',18)?>
+                <select id="admin_live_currency" aria-label="Display currency" onchange="changeAdminCurrency(this.value)">
+                    <?php foreach(getCurrencyList() as $code=>$currency):?>
+                    <option value="<?=$code?>" <?=($_COOKIE['site_currency']??'PKR')===$code?'selected':''?>><?=lfE($code.' · '.$currency['name'])?></option>
+                    <?php endforeach;?>
                 </select>
             </div>
         </div>
 
-        <div style="padding: 15px; border-top: 1px solid #e2e8f0; background:#ffffff;">
+        <div style="padding: 15px; border-top: 1px solid #e2e8f0; background:var(--il-paper);">
             <a href="../logout.php" style="display:flex; align-items:center; justify-content:center; gap:10px; padding:12px; background:#fee2e2; color:#b91c1c; border-radius:10px; text-decoration:none; font-weight:700; transition:0.3s; border: 1px solid #fca5a5;">
                 <i class="fas fa-power-off"></i> Logout
             </a>
@@ -517,84 +526,10 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 });
 
-// 2. Google Translate Live Script Init
-function googleTranslateElementInit() {
-  new google.translate.TranslateElement({
-      pageLanguage: 'en', 
-      autoDisplay: false,
-      layout: google.translate.TranslateElement.InlineLayout.SIMPLE
-  }, 'google_translate_element');
+function changeAdminCurrency(code) {
+    document.cookie='site_currency='+encodeURIComponent(code)+'; path=/; max-age=2592000; SameSite=Lax';
+    location.reload();
 }
-
-// 3. ✨ NEW: LIVE API DOM SCANNER FOR CURRENCY (Never Fake Again) ✨
-function changeAdminCurrency(currencyCode) {
-    // Elegant Loading Popup
-    Swal.fire({
-        title: 'Syncing Exchange Rates...',
-        html: 'Connecting to Global API for ' + currencyCode + ' 🌐',
-        allowOutsideClick: false,
-        didOpen: () => { Swal.showLoading(); }
-    });
-
-    document.cookie = "site_currency=" + currencyCode + "; path=/; max-age=" + (365*24*60*60);
-    
-    let url = new URL(window.location.href);
-    url.searchParams.set('set_admin_currency', currencyCode);
-    
-    // Thoda delay taake user loading effect feel kare
-    setTimeout(() => { window.location.href = url.href; }, 1000);
-}
-
-document.addEventListener("DOMContentLoaded", function() {
-    // Current Target Currency from Cookie
-    let targetCurrency = "<?= $_COOKIE['site_currency'] ?? 'PKR' ?>";
-    
-    // Agar PKR (Base) hai toh conversion mat chalao
-    if(targetCurrency === 'PKR') return; 
-
-    // Symbols Dictionary
-    const symMap = { 'USD':'$', 'INR':'₹', 'EUR':'€', 'GBP':'£', 'AED':'د.إ', 'SAR':'﷼', 'BDT':'৳', 'CAD':'C$', 'AUD':'A$', 'TRY':'₺', 'CNY':'¥', 'JPY':'¥', 'MYR':'RM', 'IDR':'Rp', 'ZAR':'R', 'BRL':'R$', 'RUB':'₽', 'AFN':'؋', 'NPR':'NPR', 'LKR':'LKR', 'KWD':'د.ك', 'QWD':'ر.ق', 'OMR':'ر.ع.' };
-    let targetSym = symMap[targetCurrency] || targetCurrency;
-
-    // Fetch Live Rates from API (PKR as base)
-    fetch('https://open.er-api.com/v6/latest/PKR')
-    .then(res => res.json())
-    .then(data => {
-        if(data && data.rates && data.rates[targetCurrency]) {
-            let rate = data.rates[targetCurrency];
-            
-            // DOM Walker: Har text ko scan karega
-            function convertTextNodes(node) {
-                if (node.nodeType === 3) {
-                    let text = node.nodeValue;
-                    // Regex: "Rs 500", "Rs.500", "PKR 500", "500 PKR", "500 Rs" pakrega
-                    let regex = /(?:Rs\.?|PKR|₨)\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:Rs\.?|PKR|₨)/gi;
-                    
-                    if (regex.test(text)) {
-                        let newText = text.replace(regex, function(match, p1, p2) {
-                            let amountStr = p1 || p2;
-                            let amount = parseFloat(amountStr.replace(/,/g, '')); // Comma hatao
-                            if(!isNaN(amount)) {
-                                let converted = (amount * rate).toFixed(2);
-                                return targetSym + " " + converted;
-                            }
-                            return match;
-                        });
-                        node.nodeValue = newText;
-                    }
-                } else if (node.nodeType === 1 && node.nodeName !== 'SCRIPT' && node.nodeName !== 'STYLE' && node.nodeName !== 'INPUT' && node.nodeName !== 'TEXTAREA') {
-                    for (let i = 0; i < node.childNodes.length; i++) {
-                        convertTextNodes(node.childNodes[i]);
-                    }
-                }
-            }
-            
-            // Chalo poori page scan karte hain!
-            convertTextNodes(document.body);
-        }
-    }).catch(err => console.log("Currency API Error: ", err));
-});
-
 // 4. RESTRICTED ACCESS ALERTS
 // Optional frontend check: if an element has a specific class, block it with sweetalert
 function restrictedClick(e) {
@@ -607,4 +542,3 @@ function restrictedClick(e) {
     });
 }
 </script>
-<script type="text/javascript" src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>

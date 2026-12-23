@@ -66,6 +66,8 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
         $keys=$db->query('SHOW INDEX FROM smm_orders')->fetchAll(PDO::FETCH_COLUMN,2);
         if (!in_array('lf_request',$keys,true)) $db->exec('ALTER TABLE smm_orders ADD UNIQUE KEY lf_request(user_id,request_key)');
         if (!in_array('lf_queue',$keys,true)) $db->exec('ALTER TABLE smm_orders ADD KEY lf_queue(status,dispatch_state,next_check_at,id)');
+        if (!in_array('lf_created',$keys,true)) $db->exec('ALTER TABLE smm_orders ADD KEY lf_created(created_at)');
+        if (!in_array('lf_buyer_date',$keys,true)) $db->exec('ALTER TABLE smm_orders ADD KEY lf_buyer_date(user_id,created_at)');
         // Never infer a previous refund or change a legacy balance.
         $db->exec("UPDATE smm_orders SET dispatch_state='review', api_error='Confirm previous provider acceptance' WHERE status='pending' AND COALESCE(provider_order_id,'') NOT IN ('','0') AND dispatch_state='ready'");
         $db->exec("UPDATE site_seo SET page_url=CONCAT('/',page_name) WHERE page_url IS NULL AND page_name LIKE '%.php'");

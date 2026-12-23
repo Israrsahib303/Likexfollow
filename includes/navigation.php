@@ -39,7 +39,7 @@ function lfMenu(PDO $db,bool $public): array {
     }
     if (!$public) {
         $more=[];
-        foreach (['Refills'=>'refills','Rent a panel'=>'rent_panel','Mass order'=>'mass_order','Transfer'=>'transfer','API'=>'api','Order dashboard'=>'smm_dashboard'] as $label=>$file) {
+        foreach (['Saved services'=>'favorites','Wallet activity'=>'wallet','Downloads'=>'my_downloads','Refills'=>'refills','Rent a panel'=>'rent_panel','Mass order'=>'mass_order','Transfer'=>'transfer','API'=>'api','Order dashboard'=>'smm_dashboard'] as $label=>$file) {
             if (empty($paths[$file.'.php'])) $more[]=['id'=>$file,'label'=>$label,'link'=>$file.'.php','icon'=>'','icon_color'=>'','children'=>[]];
         }
         if ($more) $items['more']=['id'=>'more','label'=>'More','link'=>'#','icon'=>'','icon_color'=>'','children'=>$more];

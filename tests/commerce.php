@@ -111,6 +111,9 @@ expectRefusal(fn()=>lfDepositDecision($db,3,2,'approve'),'rejected receipt');
 $db->exec("INSERT INTO payment_methods(name,account_name,account_number,min_amount,max_amount,is_auto) VALUES('NayaPay','Test','Test',50,500,1)");
 $db->exec("INSERT INTO email_payments(txn_id,amount) VALUES('email-001',150)");
 expectRefusal(fn()=>lfClaim($db,1,'email-001',151,''),'incorrect amount');
+$db->exec("UPDATE payment_methods SET is_auto=0 WHERE name='NayaPay'");
+expectRefusal(fn()=>lfClaim($db,1,'email-001',150,''),'manual-only method');
+$db->exec("UPDATE payment_methods SET is_auto=1 WHERE name='NayaPay'");
 lfClaim($db,1,'email-001',150,'');
 expectRefusal(fn()=>lfClaim($db,2,'email-001',150,''),'repeated claim');
 check($wallet->getBalance(1)===1769.45,'mail credit');
@@ -118,5 +121,16 @@ foreach ([1,2] as $uid) {
     $net=lfQuery($db,"SELECT SUM(IF(type='debit',-amount,amount)) FROM wallet_ledger WHERE user_id=?",[$uid])->fetchColumn();
     check((float)$net===$wallet->getBalance($uid),'ledger totals');
 }
+require_once __DIR__.'/../includes/insights.php';
+function formatCurrency($amount): string { return number_format((float)$amount,2,'.',''); }
+$series=lfActivity($db,null,30);
+check(count($series['points'])===30 && $series['count']>0,'monthly data');
+check(count(lfActivity($db,1,500)['points'])===7,'invalid period fallback');
+$customer=lfBuyerStats($db,1);
+check($customer['balance']===formatCurrency($wallet->getBalance(1)),'buyer balance');
+check(lfActivity($db,1,14)['count']+lfActivity($db,2,14)['count']===$series['count'],'buyer count isolation');
+check(lfActivity($db,99999)['count']===0,'no orders for unknown buyer');
+$netExpected=$db->query("SELECT SUM(charge-IFNULL(refund_paid,0)) FROM smm_orders WHERE status IN ('partial','completed')")->fetchColumn();
+check($series['total']===formatCurrency($netExpected),'net sales after refunds');
 echo "$checks checks passed.\n";
 

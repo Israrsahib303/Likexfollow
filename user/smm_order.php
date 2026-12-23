@@ -135,6 +135,7 @@ try {
                 'drip'    => $has_drip,
                 'type'    => $s['service_type'] ?? 'Default',
                 'name'    => sanitize($s['name']),
+                'title'   => $s['name'],
                 'cat'     => sanitize($full_cat),
                 'desc'    => nl2br(lfE($s['description'] ?? 'No details.')),
                 'is_comment' => $is_comment,
@@ -462,7 +463,7 @@ try {
 
     <!-- 🔥 LIVE ANIMATED SEARCH BOX (WITH PASTE BUTTON) -->
     <div class="search-box-wrapper" id="search-box-wrapper">
-        <input type="text" id="global-search" placeholder="">
+        <input type="text" id="global-search" aria-label="Find a service" placeholder="Search services">
         <i class="fa fa-search search-icon"></i>
         <button type="button" class="search-paste-btn" onclick="pasteToSearch()">PASTE</button>
     </div>
@@ -530,11 +531,11 @@ try {
 </div>
 
 <!-- ORDER MODAL -->
-<div class="modal-overlay" id="order-modal">
+<div class="modal-overlay" id="order-modal" role="dialog" aria-modal="true" aria-labelledby="il-current-service">
     <div class="modal-content">
         <div class="modal-header">
-            <h3 id="modal-service-id" style="font-family: monospace; color: var(--lx-primary);">LXF-0000</h3>
-            <button class="modal-close" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+            <div><small class="il-kicker" id="modal-service-id"></small><h3 id="il-current-service"></h3></div>
+            <button class="modal-close" aria-label="Close order" onclick="closeModal()"><?=lfIcon("close",19)?></button>
         </div>
 
         <div class="modal-body">
@@ -561,13 +562,13 @@ try {
                 
                 <div class="link-wrapper">
                     <i class="fa-solid fa-link link-icon"></i>
-                    <input type="text" name="link" id="m-link" class="link-input-box" placeholder="https://link.com" required>
+                    <input type="text" name="link" id="m-link" aria-label="Target link" class="link-input-box" placeholder="https://…" required>
                     <button type="button" class="paste-btn-ios" onclick="pasteOrderLink()">PASTE</button>
                 </div>
                 
                 <div class="input-group-ios">
                     <div id="grp-qty" class="form-row">
-                        <label class="form-label">Quantity</label>
+                        <label class="form-label" for="m-qty">Quantity</label>
                         <input type="number" name="quantity" id="m-qty" class="form-input-ios" placeholder="0" required>
                     </div>
                     <div class="form-row" style="justify-content:space-between; padding:6px 0;">
@@ -893,7 +894,11 @@ function openModal(id) {
     currSvc = s;
     
     document.getElementById('m-id').value = id; 
-    document.getElementById('modal-service-id').innerText = s.lxf_id; 
+    document.getElementById('modal-service-id').textContent = s.lxf_id;
+    document.getElementById('il-current-service').textContent=s.title;
+    document.getElementById('expected-amount').value='';
+    document.getElementById('order-message').textContent='';
+    document.querySelector('[name=interval]').value=60; 
 
     document.getElementById('min-max').innerText = `${s.min.toLocaleString()} - ${s.max.toLocaleString()}`;
     document.getElementById('m-qty').setAttribute('min', s.min);
@@ -902,7 +907,8 @@ function openModal(id) {
     const dBox = document.getElementById('m-desc-box');
     document.getElementById('m-desc').innerHTML = s.desc; 
     dBox.scrollTop = 0;
-    startDescAutoScroll(dBox);
+    dBox.hidden = !dBox.textContent.trim() || dBox.textContent.trim()==='No details.';
+    if (!dBox.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && window.ilConfig.motion) startDescAutoScroll(dBox);
 
     const etaBox = document.getElementById('eta-container');
     if(s.avg_raw > 0) {
@@ -945,8 +951,19 @@ function openModal(id) {
     }
     
     document.getElementById('order-modal').classList.add('active');
+    document.querySelector('#order-modal .modal-close').focus({preventScroll:true});
 }
 
+document.addEventListener('keydown', event=>{
+    if(!document.getElementById('order-modal').classList.contains('active')) return;
+    if(event.key==='Escape') closeModal();
+    if(event.key==='Tab') {
+        const nodes=[...document.querySelectorAll('#order-modal button,#order-modal input,#order-modal textarea')].filter(n=>n.offsetWidth && !n.disabled);
+        const end=nodes[nodes.length-1], start=nodes[0];
+        if(event.shiftKey && start===document.activeElement){event.preventDefault();end.focus();}
+        if(!event.shiftKey && end===document.activeElement){event.preventDefault();start.focus();}
+    }
+});
 function closeModal() { 
     document.getElementById('order-modal').classList.remove('active'); 
     clearInterval(descInterval); 

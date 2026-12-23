@@ -9,7 +9,7 @@ $success = '';
 
 // --- SETTINGS FOR RECEIPT LOGO ---
 $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
-$logo_url = !empty($site_logo) ? "../assets/img/$site_logo" : "../assets/img/logo.png"; // Fallback to default logo
+$logo_url=lfImage('site_logo');
 
 // --- ICON LOGIC SETUP ---
 $icon_base_path = '../assets/img/icons/';
@@ -90,7 +90,8 @@ if (!empty($search_query)) {
     $params[':sq'] = $search_query;
     $params[':sqlk'] = "%$search_query%";
 }
-if ($filter_status !== 'all' && !empty($filter_status)) {
+if ($filter_status==='active') { $where_sql.=" AND o.status IN ('pending','in_progress')"; }
+elseif ($filter_status !== 'all' && !empty($filter_status)) {
     $where_sql .= " AND o.status = :status";
     $params[':status'] = $filter_status;
 }
@@ -311,12 +312,12 @@ try {
             <option value="all" <?= $filter_status == 'all' ? 'selected' : '' ?>>All Status</option>
             <option value="pending" <?= $filter_status == 'pending' ? 'selected' : '' ?>>Pending</option>
             <option value="in_progress" <?= $filter_status == 'in_progress' ? 'selected' : '' ?>>In Progress</option>
-            <option value="processing" <?= $filter_status == 'processing' ? 'selected' : '' ?>>Processing</option>
+            <option value="active" <?= $filter_status == 'active' ? 'selected' : '' ?>>Active</option>
             <option value="completed" <?= $filter_status == 'completed' ? 'selected' : '' ?>>Completed</option>
             <option value="partial" <?= $filter_status == 'partial' ? 'selected' : '' ?>>Partial</option>
-            <option value="canceled" <?= $filter_status == 'canceled' ? 'selected' : '' ?>>Canceled</option>
+            <option value="cancelled" <?= $filter_status == 'cancelled' ? 'selected' : '' ?>>Canceled</option>
         </select>
-        <button type="submit" class="sh-btn-search"><i class="fa-solid fa-search"></i></button>
+        <button type="submit" class="sh-btn-search" aria-label="Search orders"><?=lfIcon('search',17)?></button>
     </form>
 
     <?php if ($error): ?><div class="msg-err"><i class="fa-solid fa-triangle-exclamation"></i> <?= sanitize($error) ?></div><?php endif; ?>

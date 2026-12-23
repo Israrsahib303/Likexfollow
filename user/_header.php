@@ -73,6 +73,7 @@ if (isset($_SESSION['user_id']) && isset($db)) {
 }
 
 // --- 💰 USER BALANCE & SITE DATA ---
+$user_id=(int)($_SESSION['user_id']??0);
 $user_balance = (isset($_SESSION['user_id']) && function_exists('getUserBalance')) ? getUserBalance($_SESSION['user_id']) : 0.00;
 $site_name = $GLOBALS['settings']['site_name'] ?? 'LikexFollow';
 $logo = $GLOBALS['settings']['site_logo'] ?? '';
@@ -97,6 +98,7 @@ function renderNavIcon($icon, $color) {
 }
 
 require_once __DIR__.'/../includes/navigation.php';
+require_once __DIR__.'/../includes/insights.php';
 $menu_items=lfMenu($db,$is_public_page??false);
 ?>
 <!DOCTYPE html>
@@ -295,6 +297,7 @@ $menu_items=lfMenu($db,$is_public_page??false);
         <a href="<?=lfE(lfBase('user/index.php'))?>" class="logo-area"><?=lfLogo()?></a>
 
         <div class="desk-menu">
+            <button class="il-find-btn" type="button" aria-label="Find a page" data-find><?=lfIcon('search',18)?></button>
             <?php foreach($menu_items as $item): ?>
                 <?php if (empty($item['children'])): ?>
                     <a href="<?= $item['link'] ?>" class="pill-link single <?= isActive($item['link'], $current_page) ?>">
@@ -308,7 +311,7 @@ $menu_items=lfMenu($db,$is_public_page??false);
                             <span><?= $item['label'] ?></span>
                         </a>
                         <div class="pill-divider"></div>
-                        <button class="pill-trigger" onclick="toggleDesktopDrop('drop-<?= $item['id'] ?>', event)">
+                        <button aria-label="Expand menu" class="pill-trigger" onclick="toggleDesktopDrop('drop-<?= $item['id'] ?>', event)">
                             <span aria-hidden="true">⌄</span>
                         </button>
                         <div id="drop-<?= $item['id'] ?>" class="drop-box">
@@ -335,13 +338,15 @@ $menu_items=lfMenu($db,$is_public_page??false);
     </div>
 </nav>
 
+<?php require_once __DIR__.'/../includes/insights.php';lfFinder(lfBuyerLinks()); ?>
 <div class="drawer-back" id="drawerBack"></div>
-<div class="drawer-panel" id="drawerPanel">
+<div aria-label="Customer navigation" class="drawer-panel" id="drawerPanel">
     <div class="drawer-top">
         <h3 class="m-0 fw-bold">Menu</h3>
         <button id="closeDrawer" aria-label="Close navigation" class="close-btn-styled"><span aria-hidden="true">×</span></button>
     </div>
     <div class="drawer-scroll-area">
+        <button class="il-tools-find" type="button" data-find><?=lfIcon('search',18)?> Search all pages <kbd>Ctrl K</kbd></button>
         <?php foreach($menu_items as $item): ?>
             <?php if(empty($item['children'])): ?>
                 <a href="<?= $item['link'] ?>" class="mob-item <?= isActive($item['link'], $current_page) ? 'mob-active' : '' ?>">
@@ -372,7 +377,7 @@ $menu_items=lfMenu($db,$is_public_page??false);
     <?php if (isset($_SESSION['user_id'])): ?>
     <div class="drawer-footer">
         <a href="../logout.php" class="logout-btn-styled">
-            <i class="fas fa-sign-out-alt"></i> Logout
+            Sign out
         </a>
     </div>
     <?php else: ?>

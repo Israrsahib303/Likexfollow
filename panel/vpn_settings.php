@@ -6,16 +6,16 @@ $error = '';
 
 // --- SAVE SETTINGS ---
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_vpn'])) {
+    if (!hasPermission('access_settings') || !verifyCsrfToken((string)($_POST['csrf_token']??''))) exit('Refresh settings and try again.');
     try {
         $enabled = isset($_POST['vpn_check_enabled']) ? '1' : '0';
         $api_key = trim($_POST['vpn_api_key']);
         $msg = trim($_POST['vpn_block_msg']);
 
-        // Update DB
-        $db->prepare("UPDATE settings SET setting_value = ? WHERE setting_key = 'vpn_check_enabled'")->execute([$enabled]);
-        $db->prepare("UPDATE settings SET setting_value = ? WHERE setting_key = 'vpn_api_key'")->execute([$api_key]);
-        $db->prepare("UPDATE settings SET setting_value = ? WHERE setting_key = 'vpn_block_msg'")->execute([$msg]);
-
+        $save=$db->prepare('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)');
+        $save->execute(['vpn_check_enabled',$enabled]);
+        if ($api_key!=='') $save->execute(['vpn_api_key',$api_key]);
+        $save->execute(['vpn_block_msg',$msg]);
         $success = "VPN Security settings updated!";
     } catch (Exception $e) {
         $error = "Error: " . $e->getMessage();
@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_vpn'])) {
 
 // --- FETCH SETTINGS ---
 $stmt = $db->query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('vpn_check_enabled', 'vpn_api_key', 'vpn_block_msg')");
-$vpn = [];
+$vpn = ['vpn_api_key'=>'','vpn_check_enabled'=>'0','vpn_block_msg'=>'Turn off your VPN and try again.'];
 while ($row = $stmt->fetch()) {
     $vpn[$row['setting_key']] = $row['setting_value'];
 }
@@ -112,7 +112,7 @@ input:checked + .slider:before { transform: translateX(26px); }
                 <strong>Note:</strong> We use <b>ProxyCheck.io</b>. Free plan allows 1,000 checks/day. For higher traffic, enter your API Key below.
             </div>
 
-            <form method="POST">
+            <form method="POST"><input name="csrf_token" type="hidden" value="<?=generateCsrfToken()?>">
                 
                 <div style="display:flex; justify-content:space-between; align-items:center; background:#f9fafb; padding:15px; border-radius:12px; margin-bottom:1.5rem; border:1px solid #e5e7eb;">
                     <div>
@@ -127,7 +127,7 @@ input:checked + .slider:before { transform: translateX(26px); }
 
                 <div class="form-group">
                     <label class="form-label">API Key (Optional but Recommended)</label>
-                    <input type="text" name="vpn_api_key" class="form-input" value="<?= htmlspecialchars($vpn['vpn_api_key']) ?>" placeholder="Enter ProxyCheck.io API Key">
+                    <input type="password" autocomplete="new-password" name="vpn_api_key" class="form-input" value="" placeholder="Enter ProxyCheck.io API Key">
                     <small style="color:#6b7280;">Leave empty to use Free Tier (1000 daily limit).</small>
                 </div>
 

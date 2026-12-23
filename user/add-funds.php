@@ -54,7 +54,10 @@ if (isset($_GET['success']) && $_GET['success'] == 'manual') {
     $success = 'Deposit submitted for approval! Admin will verify soon.';
 }
 
-// --- LOGIC 1: NayaPay Auto-Claim (SECURED) ---
+$methods=$db->query("SELECT * FROM payment_methods WHERE is_active=1 AND (is_auto=0 OR REPLACE(name,' ','') LIKE '%NayaPay%') ORDER BY id")->fetchAll();
+$autoMethods=array_filter($methods,static fn($m)=>(bool)$m['is_auto']);
+$manualMethods=array_filter($methods,static fn($m)=>!$m['is_auto']);
+// --- LOGIC 1: Automatic verification-Claim (SECURED) ---
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['action'] == 'claim_payment') {
     
     // CSRF CHECK
@@ -66,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
         $promo_code_input = strtoupper(sanitize($_POST['promo_code'] ?? ''));
         $user_id = $_SESSION['user_id'];
 
-        if (empty($txn_id) || $amount <= 0) {
+        if (!$autoMethods || empty($txn_id) || $amount <= 0) {
             $error = 'Please enter a valid TXN ID and Amount.';
         } else {
             try {
@@ -91,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
         $promo_code_input = strtoupper(sanitize($_POST['promo_code'] ?? ''));
         $screenshot = $_FILES['screenshot'];
 
-        $stmt_method = $db->prepare("SELECT min_amount, max_amount FROM payment_methods WHERE is_active=1 AND name = ?");
+        $stmt_method = $db->prepare("SELECT min_amount, max_amount FROM payment_methods WHERE is_active=1 AND is_auto=0 AND name = ?");
         $stmt_method->execute([$method]);
         $method_limits = $stmt_method->fetch();
 
@@ -128,8 +131,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
 
 include '_header.php';
 
-$stmt_methods = $db->query("SELECT * FROM payment_methods WHERE is_active = 1");
-$methods = $stmt_methods->fetchAll();
 ?>
 
 <style>
@@ -284,27 +285,32 @@ $methods = $stmt_methods->fetchAll();
     <div class="content-container">
         
         <div class="page-title">
-            <h1>💰 Add Funds to Wallet</h1>
-            <p>Choose payment method & apply promo codes for bonus!</p>
+            <h1>Add funds</h1>
+            <p>Choose an account below and use the exact transaction ID from your payment.</p>
         </div>
 
         <?php if ($error): ?>
         <div class="alert-box" style="background: #fee2e2; border-left: 4px solid #ef4444; color: #991b1b;">
-            ⚠️ <?php echo sanitize($error); ?>
+            <?php echo sanitize($error); ?>
         </div>
         <?php endif; ?>
         
         <?php if ($success): ?>
         <div class="alert-box" style="background: #d1fae5; border-left: 4px solid #10b981; color: #065f46;">
-            ✅ <?php echo sanitize($success); ?>
+            <?php echo sanitize($success); ?>
         </div>
         <?php endif; ?>
 
+        <?php if (!$methods): ?>
+        <section class="il-panel il-empty"><div class="il-badge"><?=lfIcon('wallet')?></div><h2>No payment methods available</h2>
+        <p>Deposits are currently unavailable. Contact support for help with your balance.</p>
+        <a class="il-light" href="tickets.php">Contact support <?=lfIcon('arrow')?></a></section>
+        <?php else: ?>
         <div class="main-grid">
             
             <div>
                 
-                <div class="glass-card card-nayapay">
+                <?php if ($autoMethods): ?><div class="glass-card card-nayapay">
                     <div style="position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, rgba(147,51,234,0.8), transparent); animation: shimmer 3s linear infinite;"></div>
                     
                     <div class="flex-center" style="margin-bottom: 1.2rem;">
@@ -312,16 +318,16 @@ $methods = $stmt_methods->fetchAll();
                             <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
                         </div>
                         <div>
-                            <h3 style="color: #9333ea; font-size: 1.2rem; font-weight: 700; margin: 0;">NayaPay Auto</h3>
-                            <p style="color: #7c3aed; font-size: 0.85rem; margin: 0; font-weight: 600;">⚡ Instant Verification</p>
+                            <h3 style="color: #9333ea; font-size: 1.2rem; font-weight: 700; margin: 0;">NayaPay verification</h3>
+                            <p style="color: #7c3aed; font-size: 0.85rem; margin: 0; font-weight: 600;">Match a confirmed payment</p>
                         </div>
                     </div>
 
                     <div style="background: #f3e8ff; border-radius: 12px; padding: 1rem; margin-bottom: 1.5rem; border-left: 4px solid #9333ea;">
                         <ol style="margin: 0; padding-left: 1.2rem; color: #6b7280; font-size: 0.85rem; font-weight: 500; line-height: 1.5;">
-                            <li>Send money to NayaPay account (details on right/below).</li>
+                            <li>Transfer to an account marked Auto.</li>
                             <li>Enter <strong>Transaction ID</strong> & <strong>Amount</strong>.</li>
-                            <li>Funds + Bonus added instantly!</li>
+                            <li>Your wallet updates when a payment matches.</li>
                         </ol>
                     </div>
                     
@@ -337,7 +343,7 @@ $methods = $stmt_methods->fetchAll();
                         
                         <div class="form-group">
                             <label class="form-label" style="color:#7c3aed;">Amount (PKR)</label>
-                            <input type="number" class="input-field" name="nayapay_amount" id="np_amount" placeholder="e.g. 500" required style="border:2px solid #e9d5ff;" onfocus="this.style.borderColor='#9333ea'">
+                            <input type="number" class="input-field" name="nayapay_amount" min="0.01" step="0.01" id="np_amount" placeholder="e.g. 500" required style="border:2px solid #e9d5ff;" onfocus="this.style.borderColor='#9333ea'">
                         </div>
 
                         <div class="form-group">
@@ -355,7 +361,7 @@ $methods = $stmt_methods->fetchAll();
                     </form>
                 </div>
 
-                <div class="glass-card card-manual">
+                <?php endif; if ($manualMethods): ?><div class="glass-card card-manual">
                     <div class="flex-center" style="margin-bottom: 1.2rem;">
                         <div class="icon-box" style="background: linear-gradient(135deg, #f59e0b, #ea580c);">
                             <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
@@ -383,7 +389,7 @@ $methods = $stmt_methods->fetchAll();
                         
                         <div class="form-group">
                             <label class="form-label" style="color:#d97706;">Amount (PKR)</label>
-                            <input type="number" class="input-field" name="manual_amount" id="mn_amount" placeholder="1000" required style="border:2px solid #fed7aa;">
+                            <input type="number" class="input-field" name="manual_amount" min="0.01" step="0.01" id="mn_amount" placeholder="1000" required style="border:2px solid #fed7aa;">
                         </div>
 
                         <div class="form-group">
@@ -410,12 +416,11 @@ $methods = $stmt_methods->fetchAll();
                         </button>
                     </form>
                 </div>
-            </div>
-            
+            <?php endif; ?></div>
             <div class="sidebar-sticky">
                 <div class="glass-card card-accounts">
                     <h3 style="color: #4338ca; font-size: 1.2rem; font-weight: 700; margin-bottom: 1.2rem; border-bottom: 2px solid #e0e7ff; padding-bottom: 0.8rem;">
-                        💳 Payment Accounts
+                        Payment accounts
                     </h3>
                     
                     <div style="display: flex; flex-direction: column; gap: 1rem;">
@@ -440,6 +445,7 @@ $methods = $stmt_methods->fetchAll();
             </div>
 
         </div>
+        <?php endif; ?>
     </div>
 </div>
 

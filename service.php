@@ -25,6 +25,12 @@ lfStart($db,['title'=>$s['name'].' · '.lfBrand()['site_name'],'path'=>'service.
 <h1 class="il-heading" style="overflow-wrap:anywhere"><?=lfE($s['name'])?></h1>
 <p class="il-copy"><?=nl2br(lfE($description))?></p>
 <a class="il-light" href="<?=lfE(lfBase('contact.php'))?>"><?=lfIcon('support',18)?> Ask about this service</a>
+<?php if(isLoggedIn()):
+$saved=(bool)lfQuery($db,'SELECT id FROM user_favorite_services WHERE user_id=? AND service_id=?',[$_SESSION['user_id'],$id])->fetchColumn();?>
+<form method="post" action="<?=lfE(lfBase('user/favorites.php'))?>" style="margin-top:12px">
+<input type="hidden" name="service" value="<?=$id?>"><input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
+<button class="il-light" name="<?=$saved?'remove':'save'?>" value="1"><?=lfIcon('spark',18)?> <?=$saved?'Remove from saved':'Save service'?></button>
+</form><?php endif;?>
 </section>
 <section class="il-panel">
 <small class="il-kicker">Estimate · #<?=$id?></small>

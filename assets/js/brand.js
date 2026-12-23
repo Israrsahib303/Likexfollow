@@ -56,7 +56,10 @@
         items.forEach(a=>a.hidden=!a.textContent.toLowerCase().includes(term));
         empty.hidden=items.some(a=>!a.hidden);
       }
-      function open(){ if(menu.open)return; field.value=''; search(); menu.showModal(); field.focus(); }
+      function open(){ if(menu.open)return;
+        if (document.getElementById('drawerPanel')?.classList.contains('open')) document.getElementById('hamBtn')?.click();
+        if (document.getElementById('lf-sidebar')?.classList.contains('show')) document.querySelector('.lf-admin .mobile-toggle')?.click();
+ field.value=''; search(); menu.showModal(); field.focus(); }
       document.querySelectorAll('[data-find]').forEach(btn=>btn.addEventListener('click',open));
       menu.addEventListener('click',e=>{if(e.target===menu)menu.close();});
       field.addEventListener('input',search);

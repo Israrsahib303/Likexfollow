@@ -2,7 +2,7 @@
 $my_files = $db->prepare("SELECT o.id, o.created_at, o.total_price, p.name, p.download_link, p.icon 
                            FROM orders o 
                            JOIN products p ON o.product_id = p.id 
-                           WHERE o.user_id = ? AND p.is_digital = 1 
+                           WHERE o.user_id = ? AND p.is_digital = 1 AND o.status='completed' 
                            ORDER BY o.id DESC");
 $my_files->execute([$user_id]);
 $files = $my_files->fetchAll();

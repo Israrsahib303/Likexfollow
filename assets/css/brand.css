@@ -110,3 +110,6 @@ a:hover .il-wordmark>img{transform:rotate(-9deg) scale(1.07)}
 @media(prefers-reduced-motion:reduce){.il-site *,.il-site *:before,.il-site *:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 .il-site[data-motion=off] *,.il-site[data-motion=off] *::before,.il-site[data-motion=off] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 @media print{.il-mode,.il-docked,.lf-public-nav,.il-find-btn{display:none!important}}
+
+html.il-site[data-area=public],html.il-site[data-area=auth],.il-site .il-public>main{overflow-x:clip}
+.il-site .bg-blob{max-width:100vw;position:fixed;pointer-events:none}

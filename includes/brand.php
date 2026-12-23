@@ -54,7 +54,7 @@ function lfLogo(): string {
 }
 function lfIcon(string $name,int $size=22): string {
     static $paths=[
-        'arrow'=>'M4 12h16m-6-6 6 6-6 6','out'=>'M5 19 19 5M5 5h14v14',
+        'close'=>'m6 6 12 12M6 18 18 6','arrow'=>'M4 12h16m-6-6 6 6-6 6','out'=>'M5 19 19 5M5 5h14v14',
         'menu'=>'M3 6h18M3 12h18M3 18h18','plus'=>'M12 4v16m-8-8h16',
         'moon'=>'M20.7 13.8A9 9 0 0 1 10.2 3.3 9 9 0 1 0 20.7 13.8Z',
         'sun'=>'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
@@ -95,6 +95,7 @@ function lfDesignHead(string $area='public'): void {
     if ($area==='admin' || $area==='customer') echo '<meta name="robots" content="noindex,nofollow">';
     echo '<style>html:root{'.$styles.'}</style>';
     $cfg=['mode'=>$b['theme_default']==='dark'?'dark':'light','area'=>$area,'motion'=>$b['ui_motion']==='1','base'=>lfBase()];
+    if (in_array($area,['customer','admin'],true)) echo '<link rel="stylesheet" href="'.$base.'assets/css/workspace.css?v=5">';
     echo '<script>window.ilConfig='.json_encode($cfg,JSON_HEX_TAG|JSON_HEX_AMP).';</script>';
     echo '<script src="'.$base.'assets/js/brand.js?v=5"></script><link rel="stylesheet" href="'.$base.'assets/css/brand.css?v=5">';
 }
