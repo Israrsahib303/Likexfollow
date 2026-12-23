@@ -1,7 +1,7 @@
 <?php
 // --- 1. DEBUGGING ON (White Screen Fix) ---
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+ini_set('display_errors', 0);
+ini_set('display_startup_errors', 0);
 error_reporting(E_ALL);
 
 // --- 2. INCLUDE HEADER ---
@@ -12,30 +12,6 @@ include '_header.php';
 if (!function_exists('requireAdmin')) { die("Error: requireAdmin function missing."); }
 requireAdmin();
 
-// =========================================================
-//      🛠️ AUTO-FIX DATABASE (ONE-TIME MAGIC FIX)
-// =========================================================
-try {
-    // 1. Check if 'role' column exists
-    $cols = $db->query("SHOW COLUMNS FROM users")->fetchAll(PDO::FETCH_COLUMN);
-    
-    if (!in_array('role', $cols)) {
-        // Create Role Column
-        $db->exec("ALTER TABLE users ADD COLUMN role ENUM('user','admin','staff') NOT NULL DEFAULT 'user'");
-        
-        // Migrate Old Admins (is_admin = 1 -> role = 'admin')
-        $db->exec("UPDATE users SET role = 'admin' WHERE is_admin = 1");
-    }
-
-    // 2. Check Permissions Column
-    if (!in_array('permissions', $cols)) {
-        $db->exec("ALTER TABLE users ADD COLUMN permissions TEXT DEFAULT NULL");
-    }
-
-} catch (Exception $e) {
-    die("<div style='background:red;color:white;padding:20px;'>Database Fix Error: " . $e->getMessage() . "</div>");
-}
-// =========================================================
 
 $success = '';
 $error = '';

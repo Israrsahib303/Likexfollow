@@ -17,7 +17,7 @@ if (!$is_cli && !$is_admin) {
 }
 
 // 3. Error Reporting
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 error_reporting(E_ALL);
 ini_set('log_errors', 1);
 ini_set('error_log', __DIR__ . '/../../assets/logs/php_error.log');
@@ -62,18 +62,6 @@ try {
     require_once 'smm_api.class.php';
 
     if (!$db) throw new Exception("Database connection failed.");
-
-    // --- 1. TABLE CHECK (LOGGING KE LIYE ZAROORI HAI) ---
-    $db->exec("CREATE TABLE IF NOT EXISTS `service_updates` (
-      `id` int(11) NOT NULL AUTO_INCREMENT,
-      `service_id` int(11) DEFAULT NULL,
-      `service_name` varchar(255) NOT NULL,
-      `category_name` varchar(255) NOT NULL,
-      `rate` decimal(10,4) NOT NULL,
-      `type` enum('new','removed','enabled','price_increase','price_decrease') NOT NULL,
-      `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      PRIMARY KEY (`id`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
     // --- 2. GET PERFECT RATE FROM DB ---
     // Yeh wohi rate uthayega jo smart_currency_sync.php ne set kiya hai

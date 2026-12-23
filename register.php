@@ -39,10 +39,6 @@ if (isset($db)) {
 }
 // --- 🚀 Page metadata ENDS ---
 
-// --- 0. AUTO-FIX DATABASE (Ensure phone column exists) ---
-try {
-    $db->exec("ALTER TABLE users ADD COLUMN phone VARCHAR(50) NULL AFTER email");
-} catch (Exception $e) { /* Column likely exists, ignore error */ }
 
 // --- 1. GOOGLE SIGNUP LOGIC (Intercept New Google Users) ---
 // If google_callback returned a "new_google_user" session flag

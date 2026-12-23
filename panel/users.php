@@ -13,43 +13,6 @@ function highlight($text, $search) {
     );
 }
 
-// --- 0. AUTO-HEAL DATABASE (Self-Repairing) ---
-try {
-    $cols = $db->query("SHOW COLUMNS FROM users")->fetchAll(PDO::FETCH_COLUMN);
-    // Standard Columns
-    if (!in_array('custom_rate', $cols)) $db->exec("ALTER TABLE users ADD COLUMN custom_rate DECIMAL(5,2) NOT NULL DEFAULT 0.00");
-    if (!in_array('admin_note', $cols)) $db->exec("ALTER TABLE users ADD COLUMN admin_note TEXT DEFAULT NULL");
-    if (!in_array('status', $cols)) $db->exec("ALTER TABLE users ADD COLUMN status ENUM('active','banned') DEFAULT 'active'");
-    // Tracking
-    if (!in_array('last_login', $cols)) $db->exec("ALTER TABLE users ADD COLUMN last_login DATETIME DEFAULT NULL");
-    if (!in_array('last_ip', $cols)) $db->exec("ALTER TABLE users ADD COLUMN last_ip VARCHAR(50) DEFAULT NULL");
-    // Verification & Ban Reason
-    if (!in_array('is_verified_badge', $cols)) $db->exec("ALTER TABLE users ADD COLUMN is_verified_badge TINYINT(1) DEFAULT 0");
-    if (!in_array('is_verified', $cols)) $db->exec("ALTER TABLE users ADD COLUMN is_verified TINYINT(1) DEFAULT 0");
-    if (!in_array('verification_token', $cols)) $db->exec("ALTER TABLE users ADD COLUMN verification_token VARCHAR(100) DEFAULT NULL");
-    if (!in_array('ban_reason', $cols)) $db->exec("ALTER TABLE users ADD COLUMN ban_reason TEXT DEFAULT NULL");
-    
-    // WhatsApp Contact Permission for Banned Users
-    if (!in_array('ban_show_contact', $cols)) $db->exec("ALTER TABLE users ADD COLUMN ban_show_contact TINYINT(1) DEFAULT 0");
-
-    // Role
-    if (!in_array('role', $cols)) $db->exec("ALTER TABLE users ADD COLUMN role ENUM('user','admin','staff') NOT NULL DEFAULT 'user'");
-
-    // Specific Service/Category/Provider Rates Table
-    $db->exec("CREATE TABLE IF NOT EXISTS user_custom_rates (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT NOT NULL,
-        target_type ENUM('provider', 'category', 'service') NOT NULL,
-        target_id VARCHAR(255) NOT NULL,
-        custom_rate DECIMAL(5,2) NOT NULL,
-        UNIQUE KEY user_target (user_id, target_type, target_id)
-    )");
-    
-    // Upgrades if table already existed with older schema
-    try { $db->exec("ALTER TABLE user_custom_rates MODIFY target_id VARCHAR(255) NOT NULL"); } catch(Exception $e) {}
-    try { $db->exec("ALTER TABLE user_custom_rates MODIFY target_type ENUM('provider', 'category', 'service') NOT NULL"); } catch(Exception $e) {}
-
-} catch (Exception $e) { /* Silent */ }
 
 // Fetch Provider & Services Data
 try {

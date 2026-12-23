@@ -2,12 +2,6 @@
 include '_header.php'; 
 requireAdmin();
 
-// --- 0. AUTO-DB FIX (Add Missing Columns) ---
-try {
-    $cols = $db->query("SHOW COLUMNS FROM admin_logs")->fetchAll(PDO::FETCH_COLUMN);
-    if (!in_array('browser', $cols)) $db->exec("ALTER TABLE admin_logs ADD COLUMN browser VARCHAR(100) DEFAULT 'Unknown'");
-    if (!in_array('os', $cols)) $db->exec("ALTER TABLE admin_logs ADD COLUMN os VARCHAR(50) DEFAULT 'Unknown'");
-} catch (Exception $e) { /* Silent */ }
 
 // --- 1. CLEAR LOGS ---
 if (isset($_GET['clear_all'])) {

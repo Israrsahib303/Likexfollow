@@ -6,13 +6,6 @@ $user_id = $_SESSION['user_id'];
 $error = '';
 $success = '';
 
-// --- AUTO HEAL DATABASE (Permanent Name Future-Proofing) ---
-try {
-    $cols = $db->query("SHOW COLUMNS FROM smm_orders")->fetchAll(PDO::FETCH_COLUMN);
-    if (!in_array('service_name', $cols)) {
-        $db->exec("ALTER TABLE smm_orders ADD COLUMN service_name VARCHAR(255) NULL AFTER service_id");
-    }
-} catch (Exception $e) { /* Silent fail if no permission */ }
 
 // --- SETTINGS FOR RECEIPT LOGO ---
 $site_logo = $GLOBALS['settings']['site_logo'] ?? '';

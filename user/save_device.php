@@ -11,11 +11,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['player_id']) && isset(
 
     if (!empty($player_id)) {
         try {
-            // Check if column exists
-            $check = $db->query("SHOW COLUMNS FROM users LIKE 'one_signal_id'")->fetch();
-            if(!$check) {
-                $db->exec("ALTER TABLE users ADD COLUMN one_signal_id VARCHAR(255) DEFAULT NULL");
-            }
 
             // Save to DB
             $stmt = $db->prepare("UPDATE users SET one_signal_id = ? WHERE id = ?");

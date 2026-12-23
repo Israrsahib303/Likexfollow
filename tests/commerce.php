@@ -1,0 +1,122 @@
+<?php
+// Run only against a new disposable MySQL database. No application config or live API calls.
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
+require_once __DIR__.'/../includes/upgrade.php';
+require_once __DIR__.'/../includes/checkout.php';
+require_once __DIR__.'/../includes/deposits.php';
+require_once __DIR__.'/../includes/fulfilment.php';
+
+$dsn = getenv('LF_TEST_DSN') ?: '';
+if (!str_starts_with($dsn,'mysql:')) throw new RuntimeException('Provide LF_TEST_DSN');
+$db = new PDO($dsn, getenv('LF_TEST_USER'), getenv('LF_TEST_PASS'), [
+    PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC
+]);
+if (!preg_match('/^lf_test_[a-z0-9_]+$/D',$db->query('SELECT DATABASE()')->fetchColumn())
+    || $db->query('SHOW TABLES')->fetch()) throw new RuntimeException('Requires an empty lf_test_* database');
+$checks = 0;
+function check(bool $ok, string $what): void {
+    global $checks;
+    if (!$ok) throw new RuntimeException($what);
+    ++$checks;
+}
+function expectRefusal(callable $fn, string $what): void {
+    try { $fn(); } catch (DomainException $e) { check(true,$what); return; }
+    throw new RuntimeException($what);
+}
+
+lfUpgrade($db,true);
+lfUpgrade($db);
+$db->exec("INSERT INTO users(email,password_hash) VALUES('one@example.test','disabled'),('two@example.test','disabled')");
+$db->exec("INSERT INTO smm_providers(name,api_url,api_key) VALUES('Unused','https://example.invalid',''),('Test','https://example.invalid','')");
+$db->exec("INSERT INTO smm_services(provider_id,service_id,name,category,base_price,service_rate,min,max,has_refill,has_cancel,dripfeed)
+    VALUES (2,42,'Design','Brand',300,500,1,10000,1,1,1)");
+$db->exec("INSERT INTO user_custom_rates(user_id,target_type,target_id,custom_rate) VALUES(1,'service','1',-25)");
+$wallet = new Wallet($db);
+$wallet->addCredit(1,2000,'opening',1);
+$cart = new Checkout($db,1);
+$order = ['service_id'=>1,'quantity'=>1000,'link'=>'https://example.test/post','expected_amount'=>450];
+$request = $order + ['request_id'=>'first-order'];
+$first = $cart->add($request);
+$id = $first['id'];
+check($first['charge']===450.0 && $wallet->getBalance(1)===1550.0,'custom rate');
+check($first===$cart->add($request) && $wallet->getBalance(1)===1550.0,'duplicate order');
+expectRefusal(fn()=>$cart->add(['link'=>'https://example.test/other']+$request),'request conflict');
+expectRefusal(fn()=>$cart->add(['expected_amount'=>5]+$order),'price confirmation');
+expectRefusal(fn()=>$cart->add(['quantity'=>10000,'expected_amount'=>4500]+$order),'insufficient funds');
+check((int)$db->query('SELECT COUNT(*) FROM smm_orders')->fetchColumn()===1,'rollback failed order');
+
+$provider = new class {
+    public int $calls=0;
+    public array $reply=['success'=>true,'provider_order_id'=>'ID-44'];
+    public function placeOrder($service,$link,$qty,$drip,$comments): array {
+        ++$this->calls;
+        check((int)$service===42,'remote service');
+        return $this->reply;
+    }
+    public function refillOrder($order): array {
+        check($order==='ID-44','remote refill reference');
+        return ['success'=>true,'refill_id'=>87];
+    }
+};
+$factory = function($db,$route) use ($provider) {
+    check((int)$route===2,'mapped provider');
+    return $provider;
+};
+check(lfDispatch($db,$id,$factory)==='in_progress','accepted order');
+check(lfDispatch($db,$id,$factory)==='skipped' && $provider->calls===1,'no second placement');
+lfSettle($db,$id,['status'=>'Processing','start_count'=>65,'remains'=>850]);
+lfSettle($db,$id,['status'=>'In progress']);
+check((int)lfOrder($db,$id)['start_count']===65 && (int)lfOrder($db,$id)['remains']===850,'missing counts preserved');
+check(lfSettle($db,$id,['status'=>'Partial'])==='needs_review','missing partial remains');
+lfSettle($db,$id,['status'=>'Partial','remains'=>400]);
+lfSettle($db,$id,['status'=>'Partial','remains'=>400]);
+check($wallet->getBalance(1)===1730.0,'single partial refund');
+lfAdminOrder($db,$id,'refund_order');
+check($wallet->getBalance(1)===2000.0,'only outstanding refund');
+expectRefusal(fn()=>lfAdminOrder($db,$id,'refund_order'),'second refund');
+$provider->reply=[];
+$id=$cart->add($order)['id'];
+check(lfDispatch($db,$id,$factory)==='needs_review' && $wallet->getBalance(1)===1550.0,'ambiguous reply');
+check(lfDispatch($db,$id,$factory)==='skipped','review does not resend');
+lfAdminOrder($db,$id,'confirm_remote','confirmed-2');
+lfSettle($db,$id,['status'=>'Canceled']);
+check($wallet->getBalance(1)===2000.0,'confirmed cancellation');
+$provider->reply=['rejected'=>true];
+$id=$cart->add($order)['id'];
+check(lfDispatch($db,$id,$factory)==='cancelled' && $wallet->getBalance(1)===2000.0,'explicit rejection');
+$provider->reply=['success'=>true,'provider_order_id'=>'ID-44'];
+$id=$cart->add($order)['id'];
+lfDispatch($db,$id,$factory);
+lfSettle($db,$id,['status'=>'Completed']);
+expectRefusal(fn()=>lfAfterSale($db,1,$id,'refill',$factory),'refill waiting period');
+lfQuery($db,'UPDATE smm_orders SET completed_at=NOW()-INTERVAL 25 HOUR WHERE id=?',[$id]);
+$ref=lfAfterSale($db,1,$id,'refill',$factory);
+check(lfQuery($db,'SELECT status FROM refill_requests WHERE id=?',[$ref['refill']])->fetchColumn()==='Refilling','refill tracking');
+expectRefusal(fn()=>lfAfterSale($db,1,$id,'refill',$factory),'repeat refill');
+check(Checkout::quote(['service_type'=>'Package','base_price'=>90],120,1)[0]===120.0,'package price');
+check(Checkout::quote(lfQuery($db,'SELECT * FROM smm_services')->fetch(),450,500,3)[0]===675.0,'drip price');
+
+$wallet->transfer(1,2,150.55);
+check($wallet->getBalance(2)===150.55 && $wallet->getBalance(1)===1399.45,'two-sided transfer');
+expectRefusal(fn()=>$wallet->transfer(2,1,200),'insufficient transfer');
+$db->exec("INSERT INTO promo_codes(code,deposit_bonus,max_uses,expires_at) VALUES('SAVE',10,1,NOW()+INTERVAL 1 DAY),('EXPIRED',10,0,NOW()-INTERVAL 1 DAY)");
+$db->exec("INSERT INTO payments(user_id,method,amount,txn_id,promo_id) VALUES(1,'Bank',200,'payment-001',1),(1,'Bank',200,'payment-001',NULL),(1,'Bank',200,'payment-002',NULL)");
+check(lfDepositDecision($db,1,2,'approve')===20.0 && $wallet->getBalance(1)===1619.45,'promo credit');
+expectRefusal(fn()=>lfPromo($db,'SAVE',200),'promo exhausted');
+expectRefusal(fn()=>lfPromo($db,'EXPIRED',200),'promo expired');
+expectRefusal(fn()=>lfDepositDecision($db,1,2,'approve'),'repeat approval');
+expectRefusal(fn()=>lfDepositDecision($db,2,2,'approve'),'duplicate reference');
+lfDepositDecision($db,3,2,'reject');
+expectRefusal(fn()=>lfDepositDecision($db,3,2,'approve'),'rejected receipt');
+$db->exec("INSERT INTO payment_methods(name,account_name,account_number,min_amount,max_amount,is_auto) VALUES('NayaPay','Test','Test',50,500,1)");
+$db->exec("INSERT INTO email_payments(txn_id,amount) VALUES('email-001',150)");
+expectRefusal(fn()=>lfClaim($db,1,'email-001',151,''),'incorrect amount');
+lfClaim($db,1,'email-001',150,'');
+expectRefusal(fn()=>lfClaim($db,2,'email-001',150,''),'repeated claim');
+check($wallet->getBalance(1)===1769.45,'mail credit');
+foreach ([1,2] as $uid) {
+    $net=lfQuery($db,"SELECT SUM(IF(type='debit',-amount,amount)) FROM wallet_ledger WHERE user_id=?",[$uid])->fetchColumn();
+    check((float)$net===$wallet->getBalance($uid),'ledger totals');
+}
+echo "$checks checks passed.\n";
+

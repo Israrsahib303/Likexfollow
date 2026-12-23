@@ -2,14 +2,6 @@
 include '_header.php'; 
 requireAdmin();
 
-// --- 0. AUTO-DB FIX (Add Cost Columns) ---
-try {
-    $cols = $db->query("SHOW COLUMNS FROM smm_orders")->fetchAll(PDO::FETCH_COLUMN);
-    if (!in_array('cost', $cols)) $db->exec("ALTER TABLE smm_orders ADD COLUMN cost DECIMAL(15,4) DEFAULT 0");
-    
-    $p_cols = $db->query("SHOW COLUMNS FROM products")->fetchAll(PDO::FETCH_COLUMN);
-    if (!in_array('cost_price', $p_cols)) $db->exec("ALTER TABLE products ADD COLUMN cost_price DECIMAL(15,2) DEFAULT 0");
-} catch (Exception $e) { /* Silent */ }
 
 // --- 1. DATE FILTER LOGIC ---
 $period = $_GET['period'] ?? 'all';

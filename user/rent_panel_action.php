@@ -39,22 +39,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $domain = rtrim($domain, '/');
 
     try {
-        // 3. AUTO CREATE TABLE IF NOT EXISTS (Safety Mechanism)
-        $db->exec("CREATE TABLE IF NOT EXISTS `panel_rentals` (
-            `id` INT(11) NOT NULL AUTO_INCREMENT,
-            `user_id` INT(11) NOT NULL,
-            `panel_type` VARCHAR(20) NOT NULL,
-            `domain` VARCHAR(255) NOT NULL,
-            `admin_user` VARCHAR(255) NOT NULL,
-            `admin_pass` VARCHAR(255) NOT NULL,
-            `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
-            `price_per_month` DECIMAL(10,2) NOT NULL DEFAULT '0.00',
-            `status` VARCHAR(50) NOT NULL DEFAULT 'Pending',
-            `expiry_date` DATETIME DEFAULT NULL,
-            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP(),
-            PRIMARY KEY (`id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
-
         // 4. Check for existing Active/Pending request for same domain
         $stmt_domain_check = $db->prepare("SELECT id FROM panel_rentals WHERE domain = ? AND status IN ('Pending', 'Active')");
         $stmt_domain_check->execute([$domain]);

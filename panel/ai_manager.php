@@ -12,32 +12,18 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-// --- 0. ADVANCED AUTO-CREATE TABLE ---
-try {
-    $db->exec("CREATE TABLE IF NOT EXISTS ai_settings (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        provider VARCHAR(50),
-        api_key VARCHAR(255),
-        model VARCHAR(50) DEFAULT 'default',
-        system_prompt TEXT,
-        is_active TINYINT(1) DEFAULT 0,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
-    $table_exists = true;
-} catch (PDOException $e) {
-    $table_exists = false;
-}
+$table_exists = (bool)$db->query("SHOW TABLES LIKE 'ai_settings'")->fetchColumn();
 
 if(!function_exists('sanitize')){ function sanitize($str) { return htmlspecialchars(strip_tags(trim($str))); } }
 
 // --- REAL API VALIDATION ENGINE ---
 function verifyActualApiKey($provider, $key) {
-    if(!function_exists('curl_init')) return true; // Fallback if cURL is disabled
+    if(!function_exists('curl_init')) return false;
 
     $ch = curl_init();
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
 
     if ($provider === 'gemini') {
         curl_setopt($ch, CURLOPT_URL, "https://generativelanguage.googleapis.com/v1beta/models?key=" . urlencode($key));

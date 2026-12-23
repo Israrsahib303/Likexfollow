@@ -1,7 +1,7 @@
 <?php
 // Error Debugging On (Yeh Blank Screen aane se rokega aur asli error dikhayega)
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+ini_set('display_errors', 0);
+ini_set('display_startup_errors', 0);
 error_reporting(E_ALL);
 
 session_start();
@@ -21,35 +21,6 @@ if (!$db_loaded) {
     die("<b>Error:</b> Database file (db.php) not found. Please check your folder structure.");
 }
 
-// 1. AUTO CREATE TABLES & COLUMNS IF MISSING
-try {
-    // Create panel_rentals table
-    $db->exec("CREATE TABLE IF NOT EXISTS `panel_rentals` (
-        `id` INT(11) NOT NULL AUTO_INCREMENT,
-        `user_id` INT(11) NOT NULL,
-        `panel_type` VARCHAR(20) NOT NULL,
-        `domain` VARCHAR(255) NOT NULL,
-        `admin_user` VARCHAR(255) NOT NULL,
-        `admin_pass` VARCHAR(255) NOT NULL,
-        `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
-        `price_per_month` DECIMAL(10,2) NOT NULL DEFAULT '0.00',
-        `status` VARCHAR(50) NOT NULL DEFAULT 'Pending',
-        `expiry_date` DATETIME DEFAULT NULL,
-        `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP(),
-        PRIMARY KEY (`id`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
-
-    // Check & Add settings columns
-    $settings_cols = $db->query("SHOW COLUMNS FROM `settings`")->fetchAll(PDO::FETCH_COLUMN);
-    if (!in_array('child_panel_price', $settings_cols)) {
-        $db->exec("ALTER TABLE `settings` ADD `child_panel_price` DECIMAL(10,2) NOT NULL DEFAULT '10.00'");
-    }
-    if (!in_array('rental_panel_price', $settings_cols)) {
-        $db->exec("ALTER TABLE `settings` ADD `rental_panel_price` DECIMAL(10,2) NOT NULL DEFAULT '25.00'");
-    }
-} catch (Exception $e) {
-    // Silent fail if table/columns already exist
-}
 
 $msg_success = '';
 $msg_error = '';

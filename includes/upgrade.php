@@ -26,7 +26,16 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
             'site_seo'=>['page_url'=>'VARCHAR(255)'],
             'payments'=>['promo_id'=>'INT','bonus_amount'=>'DECIMAL(12,2) NOT NULL DEFAULT 0'],
             'promo_codes'=>['expires_at'=>'DATETIME'],
-            'products'=>['cost_price'=>'DECIMAL(15,2) DEFAULT 0'],
+            'admin_logs'=>['browser'=>"VARCHAR(100) DEFAULT 'Unknown'",'os'=>"VARCHAR(50) DEFAULT 'Unknown'"],
+            'users'=>[
+                'custom_rate'=>'DECIMAL(5,2) NOT NULL DEFAULT 0','admin_note'=>'TEXT','status'=>"ENUM('active','banned') DEFAULT 'active'",
+                'last_login'=>'DATETIME','last_ip'=>'VARCHAR(50)','is_verified_badge'=>'TINYINT DEFAULT 0',
+                'is_verified'=>'TINYINT DEFAULT 0','verification_token'=>'VARCHAR(100)','ban_reason'=>'TEXT',
+                'ban_show_contact'=>'TINYINT DEFAULT 0','role'=>"ENUM('user','admin','staff') NOT NULL DEFAULT 'user'",
+                'permissions'=>'TEXT','phone'=>'VARCHAR(50)','one_signal_id'=>'VARCHAR(255)'
+            ],
+            'ai_settings'=>['created_at'=>'TIMESTAMP DEFAULT CURRENT_TIMESTAMP'],
+            'products'=>['original_price'=>'DECIMAL(10,2) DEFAULT 0','language'=>"VARCHAR(50) DEFAULT 'English'",'cost_price'=>'DECIMAL(15,2) DEFAULT 0'],
             'settings'=>['child_panel_price'=>'DECIMAL(12,2) DEFAULT NULL','rental_panel_price'=>'DECIMAL(12,2) DEFAULT NULL']
         ];
         foreach ($defs as $table=>$columns) {
@@ -36,9 +45,19 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
                 if (!in_array($name,$known,true)) $ops[] = "ADD COLUMN $name $type";
             }
             if ($ops) $db->exec("ALTER TABLE $table ".implode(', ',$ops));
+            if ($table==='users' && !in_array('role',$known,true)) {
+                $db->exec("UPDATE users SET role='admin' WHERE is_admin=1");
+            }
             if ($table==='smm_services' && !in_array('owner_disabled',$known,true)) {
                 $db->exec('UPDATE smm_services SET owner_disabled=1 WHERE is_active=0');
             }
+        }
+        $rateCols=array_column($db->query("SHOW COLUMNS FROM user_custom_rates")->fetchAll(PDO::FETCH_ASSOC),'Type','Field');
+        if (str_contains($rateCols['target_id'],'int')) {
+            $db->exec("ALTER TABLE user_custom_rates MODIFY target_id VARCHAR(255) NOT NULL");
+        }
+        if (str_starts_with($rateCols['target_type'],'enum(') && !str_contains($rateCols['target_type'],"'category'")) {
+            $db->exec("ALTER TABLE user_custom_rates MODIFY target_type ENUM('provider','category','service') NOT NULL");
         }
         $remoteType=$db->query("SHOW COLUMNS FROM smm_orders LIKE 'provider_order_id'")->fetch(PDO::FETCH_ASSOC);
         if ($remoteType && str_contains(strtolower($remoteType['Type']),'int')) {

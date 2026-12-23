@@ -1,20 +1,10 @@
 <?php
 // Enable Error Reporting
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 
 include '_header.php';
 
-// --- 0. AUTO-UPDATE DATABASE (Add missing columns) ---
-try {
-    $cols = $db->query("SHOW COLUMNS FROM products")->fetchAll(PDO::FETCH_COLUMN);
-    if (!in_array('original_price', $cols)) {
-        $db->exec("ALTER TABLE products ADD COLUMN original_price DECIMAL(10,2) NULL DEFAULT 0.00");
-    }
-    if (!in_array('language', $cols)) {
-        $db->exec("ALTER TABLE products ADD COLUMN language VARCHAR(50) NULL DEFAULT 'English'");
-    }
-} catch (Exception $e) { /* Silent Fail */ }
 
 $error = '';
 $success = '';
