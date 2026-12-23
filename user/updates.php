@@ -11,12 +11,6 @@ $currency_symbols = [
 ];
 $curr_symbol = $currency_symbols[$curr_code] ?? $curr_code;
 
-// Site Details
-$site_name = $GLOBALS['settings']['site_name'] ?? 'LikexFollow.com'; 
-$site_logo = $GLOBALS['settings']['site_logo'] ?? '';
-$wa_number = $GLOBALS['settings']['whatsapp_number'] ?? '+92 309 7856447'; 
-$logo_path = !empty($site_logo) ? "../assets/img/$site_logo" : "";
-
 // --- 2. HELPER: CATEGORY ICON ---
 function getCatIcon($name) {
     $apps = ['Instagram', 'TikTok', 'Youtube', 'Facebook', 'Twitter', 'Spotify', 'Telegram', 'Whatsapp', 'Snapchat', 'Netflix', 'Canva', 'Pubg'];
@@ -36,7 +30,7 @@ $updates = $db->query("
 ?>
 
 <script>
-    window.siteData = { logo: "<?=$logo_path?>", name: "<?=$site_name?>", wa: "<?=$wa_number?>" };
+    window.siteData = <?=json_encode(['logo'=>lfImage('site_logo'),'name'=>lfBrand()['site_name'],'wa'=>lfBrand()['whatsapp_number']],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_HEX_APOS)?>;
     window.currency = { sym: "<?=$curr_symbol?>", code: "" };
 </script>
 

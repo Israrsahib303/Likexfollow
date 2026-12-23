@@ -26,8 +26,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_settings'])) {
             
             // AI TOOLS (UPDATED)
             'ai_tools_enabled' => isset($_POST['ai_tools_enabled']) ? '1' : '0',
-            'gemini_api_key' => (string)($_POST['gemini_api_key'] ?? ''),
-            'jarvis_personality' => sanitize($_POST['jarvis_personality'] ?? ''),
 
             // EMAIL / SMTP (Fix: Added ?? '' to prevent undefined index)
             'smtp_host' => sanitize($_POST['smtp_host'] ?? ''),
@@ -43,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_settings'])) {
             lfAtomic($db,function() use ($data,$db) {
                 $stmt=$db->prepare("INSERT INTO settings (setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");
                 foreach ($data as $k=>$v) {
-                    if ($v==='' && in_array($k,['smtp_pass','gemini_api_key'],true)) continue;
+                    if ($v==='' && $k==='smtp_pass') continue;
                     $stmt->execute([$k,$v]);
                 }
             });
@@ -188,7 +186,7 @@ include '_header.php';
         <div id="aitools" class="s-card">
             <h4 style="margin-top:0; color:var(--primary);">🤖 AI Tools Configuration</h4>
             <p style="color:#666; font-size:0.9rem; margin-bottom:20px;">
-                Configure Groq API settings for AI Tools (Chat, Generation, etc).
+                Manage the customer service finder and writing tools.
             </p>
             
             <div class="form-group">
@@ -205,18 +203,9 @@ include '_header.php';
             </div>
 
             <div class="form-group">
-                <label class="form-label">Groq API Key</label>
-                <input type="password" name="gemini_api_key" class="form-control" autocomplete="new-password" placeholder="Leave blank to keep current" value="">
-                <small style="color:#666; display:block; margin-top:5px;">Get your API key from <a href="https://console.groq.com/keys" target="_blank" style="color:var(--primary); font-weight:600;">Groq Console</a>.</small>
-            </div>
-            
-            <div class="form-group">
-                <label class="form-label">Jarvis Personality</label>
-                <textarea name="jarvis_personality" class="form-control" rows="3"><?= sanitize($GLOBALS['settings']['jarvis_personality'] ?? '') ?></textarea>
-                <small style="color:#666;">Set the personality for the AI Assistant.</small>
+                <a class="il-action" href="ai_manager.php">AI provider settings</a>
             </div>
         </div>
-
 
         <div id="finance" class="s-card">
             <div class="form-grid">

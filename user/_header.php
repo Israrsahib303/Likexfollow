@@ -75,7 +75,7 @@ if (isset($_SESSION['user_id']) && isset($db)) {
 // --- 💰 USER BALANCE & SITE DATA ---
 $user_id=(int)($_SESSION['user_id']??0);
 $user_balance = (isset($_SESSION['user_id']) && function_exists('getUserBalance')) ? getUserBalance($_SESSION['user_id']) : 0.00;
-$site_name = $GLOBALS['settings']['site_name'] ?? 'LikexFollow';
+$site_name = lfBrand()['site_name'];
 $logo = $GLOBALS['settings']['site_logo'] ?? '';
 
 // --- 💵 CURRENCY SETUP ---

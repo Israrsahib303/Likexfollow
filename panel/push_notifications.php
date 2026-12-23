@@ -78,8 +78,8 @@ $app_id = $os_settings['onesignal_app_id'] ?? '';
 $api_key = $os_settings['onesignal_api_key'] ?? '';
 $safari_id = $os_settings['onesignal_safari_id'] ?? '';
 
-$site_logo = !empty($GLOBALS['settings']['site_logo']) ? "../assets/img/".$GLOBALS['settings']['site_logo'] : '';
-$site_favicon = !empty($GLOBALS['settings']['site_favicon']) ? "../assets/img/".$GLOBALS['settings']['site_favicon'] : '../assets/img/logo.png';
+$site_logo=lfImage('site_logo');
+$site_favicon=lfImage('site_favicon');
 $default_icon = $site_favicon; 
 ?>
 
@@ -372,19 +372,21 @@ function generateAI(type) {
     loader.style.display = 'inline-block';
     
     let prompt = (type === 'title') ? "Write a short catchy notification title (max 5 words) for SMM panel sale." 
-                                    : "Write a short notification message (max 15 words) urging user to buy followers.";
+                                    : "Write a short notification message (max 15 words) describing this service promotion.";
 
     let formData = new FormData();
-    formData.append('tool_id', 'caption'); // Reusing caption logic
+    formData.append('tool_id', 'notice');
+    formData.append('csrf_token',<?=json_encode(generateCsrfToken())?>);
     formData.append('user_input', prompt);
 
-    fetch('../includes/ai_tool_handler.php', {
+    fetch('../user/ai_helper.php', {
         method: 'POST',
         body: formData
     })
     .then(res => res.json())
     .then(data => {
         loader.style.display = 'none';
+        if(data.error) { alert(data.error);return; }
         if(data.reply) {
             // Clean HTML tags if any
             let cleanText = data.reply.replace(/<[^>]*>?/gm, '');

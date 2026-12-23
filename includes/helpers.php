@@ -182,16 +182,17 @@ function getUserBalance($user_id) {
 
 function generateWhatsAppLink($order_data, $product_name) {
     global $settings;
-    $admin_phone = $settings['whatsapp_number'] ?? '';
+    $admin_phone = lfBrand()['whatsapp_number'];
+    if (!$admin_phone) return lfBase('contact.php');
     
-    $message = "🎉 *Order Receipt - SubHub* 🎉\n\n";
+    $message = "*Order receipt · ".lfBrand()['site_name']."*\n\n";
     $message .= "Order ID: *#" . $order_data['code'] . "*\n";
     $message .= "Service: *" . $product_name . "*\n";
     $message .= "Duration: *" . $order_data['duration_months'] . " Month(s)*\n";
     $message .= "Total Paid: *" . formatCurrency($order_data['total_price']) . "*\n";
     $message .= "Starts: *" . formatDate($order_data['start_at']) . "*\n";
     $message .= "Ends: *" . formatDate($order_data['end_at']) . "*\n\n";
-    $message .= "Status: *Active*";
+    $message .= "Status: *" . ucfirst(str_replace('_',' ',$order_data['status']??'pending')) . "*";
 
     $encoded_message = urlencode($message);
     return "https://wa.me/{$admin_phone}?text={$encoded_message}";

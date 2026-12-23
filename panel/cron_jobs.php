@@ -15,7 +15,7 @@ $crons = [
 
     ['id'=>'refills','title'=>'Refill sync','desc'=>'Track provider refills.','file'=>'refill_sync.php','log'=>'refill_sync.log','freq'=>'Every 10 minutes','min'=>10,'icon'=>'fa-rotate','color'=>'#7545c1'],
     ['id'=>'rental','title'=>'Rental billing','desc'=>'Process due renewals.','file'=>'rental_billing.php','log'=>'rental_billing.log','freq'=>'Once daily','min'=>1440,'icon'=>'fa-clock','color'=>'#7545c1'],
-    ['id'=>'flash','title'=>'Flash deals','desc'=>'Rotate eligible services when enabled.','file'=>'rotate_flash.php','log'=>'rotate_flash.log','freq'=>'Every 10 minutes','min'=>1440,'icon'=>'fa-clock','color'=>'#7545c1'],
+    ['id'=>'flash','title'=>'Flash deals','desc'=>'Rotate eligible services when enabled.','file'=>'rotate_flash.php','log'=>'rotate_flash.log','freq'=>'Every 10 minutes','min'=>10,'icon'=>'fa-clock','color'=>'#7545c1'],
 ];
 
 // --- AJAX EXECUTION LOGIC ---

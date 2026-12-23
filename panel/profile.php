@@ -15,13 +15,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_password'])) {
     $stmt->execute([$_SESSION['user_id']]);
     $user = $stmt->fetch();
 
-    if ($new_pass !== $confirm_pass) {
+    if (!verifyCsrfToken((string)($_POST['csrf_token']??''))) {
+        $error='Refresh the page and try again.';
+    } elseif ($new_pass !== $confirm_pass) {
         $error = 'New passwords do not match.';
-    } elseif (strlen($new_pass) < 6) {
-        $error = 'New password must be at least 6 characters long.';
+    } elseif (strlen($new_pass) < 12) {
+        $error = 'New password must be at least 12 characters long.';
     } elseif (password_verify($current_pass, $user['password_hash'])) {
         // Update password
-        $new_hash = password_hash($new_pass, PASSWORD_DEFAULT);
+        $new_hash = password_hash($new_pass,defined('PASSWORD_ARGON2ID')?PASSWORD_ARGON2ID:PASSWORD_DEFAULT);
         $stmt = $db->prepare("UPDATE users SET password_hash = ? WHERE id = ?");
         $stmt->execute([$new_hash, $_SESSION['user_id']]);
         $success = 'Password changed successfully!';
@@ -31,14 +33,17 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_password'])) {
 }
 ?>
 
-<h1 class="section-title">My Profile</h1>
+<div class="il-panel" style="max-width:640px;display:flex;align-items:center;gap:16px;margin-bottom:18px">
+    <img src="<?=lfE(lfImage($is_super_admin?'owner_image':'site_logo'))?>" alt="" width="74" height="74" style="object-fit:cover;border-radius:50%;border:2px solid var(--il-rule)">
+    <div><span class="il-kicker"><?=lfE(lfBrand()['site_name'])?></span><h1 class="il-heading" style="font-size:26px;margin:4px 0;overflow-wrap:anywhere"><?=lfE($is_super_admin?lfBrand()['owner_name']:'Staff profile')?></h1>
+    <?php if (hasPermission('access_settings')):?><a href="theme_editor.php" style="color:var(--il-tone)">Edit brand profile</a><?php endif;?></div></div>
 
 <?php if ($error): ?><div class="message error"><?php echo $error; ?></div><?php endif; ?>
 <?php if ($success): ?><div class="message success"><?php echo $success; ?></div><?php endif; ?>
 
-<div class="checkout-box" style="max-width: 600px;">
+<div class="il-panel" style="max-width:640px">
     <h2>Change Password</h2>
-    <form action="profile.php" method="POST" class="checkout-form">
+    <form action="profile.php" method="POST" class="il-form"><input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
         <input type="hidden" name="change_password" value="1">
         
         <div class="form-group">
@@ -54,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_password'])) {
             <input type="password" id="confirm_password" name="confirm_password" class="form-control" required>
         </div>
         
-        <button type="submit" class="btn btn-primary">Update Password</button>
+        <button type="submit" class="il-action">Update Password</button>
     </form>
 </div>
 

@@ -7,7 +7,7 @@ $curr_code = isset(getCurrencyList()[$_COOKIE['site_currency']??'PKR'])?($_COOKI
 $curr_rate = getSelectedCurrency()['rate'];
 $curr_symbol = getSelectedCurrency()['symbol'];
 $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
-$site_name = $GLOBALS['settings']['site_name'] ?? 'LikexFollow.com';
+$site_name = lfBrand()['site_name'];
 
 // --- 2. DYNAMIC FILTER RULES (FIXED REFILL BUG) ---
 $filter_rules = [

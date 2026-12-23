@@ -2,10 +2,9 @@
 include '_header.php';
 
 // --- SETTINGS ---
-$site_name = $GLOBALS['settings']['site_name'] ?? 'SubHub';
-$site_logo = $GLOBALS['settings']['site_logo'] ?? '';
-$admin_wa = $GLOBALS['settings']['whatsapp_number'] ?? '';
-$logo_url = !empty($site_logo) ? "../assets/img/$site_logo" : "";
+$site_name = lfBrand()['site_name'];
+$admin_wa=lfBrand()['whatsapp_number'];
+$logo_url=lfE(lfImage('site_logo'));
 
 // --- ICONS LIST (Dropdown ke liye) ---
 $icon_options = [
@@ -253,7 +252,7 @@ $icon_options = [
                     <?php if(!empty($logo_url)): ?>
                         <img src="<?= $logo_url ?>" class="rec-logo">
                     <?php else: ?>
-                        <h2 class="rec-brand-name"><?= $site_name ?></h2>
+                        <h2 class="rec-brand-name"><?=lfE($site_name)?></h2>
                     <?php endif; ?>
                     <div style="font-size:0.8rem; color:#64748b; margin-top:5px; font-weight:600;">
                         Official Receipt

@@ -16,35 +16,15 @@ $service = $stmt->fetch();
 
 if (!$service) die("Service not found");
 
-// --- CURRENCY LOGIC ---
-$curr_code = $_COOKIE['site_currency'] ?? 'PKR';
-$curr_rate = 1;
-$curr_sym = 'Rs';
-
-if ($curr_code != 'PKR') {
-    $curr_rate = getCurrencyRate($curr_code);
-    $symbols = ['PKR'=>'Rs','USD'=>'$','INR'=>'₹','EUR'=>'€','GBP'=>'£','SAR'=>'﷼','AED'=>'د.إ'];
-    $curr_sym = $symbols[$curr_code] ?? $curr_code;
-}
-
-$raw_name = $service['name'];
-$category = $service['category'];
-$base_rate = (float)$service['service_rate']; 
-$final_rate = $base_rate * $curr_rate; 
-
-// Formatted Rate
-if (floor($final_rate) == $final_rate) {
-    $rate_display = number_format($final_rate, 0); 
-} else {
-    $rate_display = number_format($final_rate, 2); 
-}
-
-// Calculate Fake "Old Price" for Sale Mode (20% higher)
-$old_price_display = number_format($final_rate * 1.3, 0);
-
-// Fetch WhatsApp (Fixed logic)
-$db_wa = $GLOBALS['settings']['whatsapp_number'] ?? '';
-$user_wa = !empty($db_wa) ? $db_wa : '+92 300 1234567'; 
+$currency=getSelectedCurrency();
+$curr_sym=$currency['symbol'];
+$raw_name=$service['name'];
+$category=$service['category'];
+$final_rate=(new RateBook($db,(int)$_SESSION['user_id']))->rate($service)*$currency['rate'];
+$rate_display=number_format($final_rate,2);
+$old=(float)($service['old_price']??0)*$currency['rate'];
+$old_price_display=$old>$final_rate?number_format($old,2):'';
+$user_wa=lfBrand()['whatsapp_number'];
 
 // --- SMART LOGIC ---
 function cleanServiceName($name) {
@@ -87,26 +67,15 @@ foreach ($brands as $key => $file) {
 }
 $icon_path = "../assets/img/icons/" . $icon_file;
 
-// Default Color
-$default_color = '#4f46e5';
-if(stripos($clean_name, 'Netflix')!==false) $default_color='#E50914';
-if(stripos($clean_name, 'TikTok')!==false) $default_color='#000000';
-if(stripos($clean_name, 'Instagram')!==false) $default_color='#E1306C';
-if(stripos($clean_name, 'YouTube')!==false) $default_color='#FF0000';
-if(stripos($clean_name, 'Snapchat')!==false) $default_color='#FFFC00';
-if(stripos($clean_name, 'Spotify')!==false) $default_color='#1DB954';
-if(stripos($clean_name, 'Whatsapp')!==false) $default_color='#25D366';
-if(stripos($clean_name, 'Facebook')!==false) $default_color='#1877F2';
-if(stripos($clean_name, 'Twitter')!==false) $default_color='#1DA1F2';
-if(stripos($clean_name, 'Telegram')!==false) $default_color='#0088cc';
-
+$default_color=lfBrand()['theme_primary'];
+if (!is_file(__DIR__.'/'.$icon_path)) $icon_path=lfImage('site_logo');
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>SMM Card Creator Pro</title>
+    <title>Service cards · <?=lfE(lfBrand()['site_name'])?></title>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&family=Poppins:wght@400;500;700;900&family=Oswald:wght@700&family=Orbitron:wght@700&family=Playfair+Display:wght@700&family=Montserrat:wght@800&family=Righteous&family=Lobster&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -502,7 +471,7 @@ if(stripos($clean_name, 'Telegram')!==false) $default_color='#0088cc';
     <div class="editor-panel">
         <div class="panel-header">
             <h3 class="panel-title">🎨 Card Creator</h3>
-            <a href="smm_order.php" style="text-decoration:none; color:#64748b; font-size:0.9rem;">✕ Close</a>
+            <a href="smm_order.php" style="text-decoration:none; color:#64748b; font-size:0.9rem;">Close</a>
         </div>
 
         <div class="control-group">
@@ -656,7 +625,8 @@ if(stripos($clean_name, 'Telegram')!==false) $default_color='#0088cc';
             document.getElementById('wa-display').innerText = document.getElementById('inp-wa').value;
 
             let feat = document.getElementById('inp-feat').value;
-            document.getElementById('out-feat').innerHTML = feat.replace(/\n/g, "<br>");
+            document.getElementById('out-feat').style.whiteSpace='pre-wrap';
+            document.getElementById('out-feat').textContent=feat;
             
             if(document.getElementById('chk-sale').checked) {
                 document.getElementById('out-old').innerText = '<?= $curr_sym ?> ' + document.getElementById('inp-old').value;

@@ -195,5 +195,25 @@ $plan=(int)$db->lastInsertId();
 $sale=lfStartDeal($db,'digital',$plan,15,5,1);
 check(lfBuyDeal($db,1,['deal_id'=>$sale,'expected_amount'=>85])==='sub_orders.php','subscription sale');
 check((int)$db->query("SELECT duration_months FROM orders ORDER BY id DESC LIMIT 1")->fetchColumn()===3,'preserve plan duration');
+require_once __DIR__.'/../includes/AiEngine.php';
+check(lfFindServices($db,1,'Design')[0]['rate']==='450.00 per 1,000','local service finder and custom rates');
+check(lfFindServices($db,1,'NothingMatching')===[],'finder empty state');
+if (extension_loaded('sodium')) {
+    $path=sys_get_temp_dir().'/lf-secret-'.bin2hex(random_bytes(12)).'.php';
+    try {
+        $writer=new AiEngine($db,static function($endpoint,$body,$key) {
+            check(in_array($endpoint,AiEngine::PROVIDERS,true) && $key==='synthetic' && $body['model']==='test-model','AI request mapping');
+            check(str_contains($body['messages'][0]['content'],'Another brand'),'AI brand context');
+            return ['choices'=>[['message'=>['content'=>'Local fixture']]]];
+        },$path);
+        check(!$writer->current(),'no provider default');
+        foreach (array_keys(AiEngine::PROVIDERS) as $provider) {
+            $writer->save($provider,'test-model','synthetic','Brief replies');
+            check($writer->respond('caption','Design','Another brand')==='Local fixture','provider response adapter');
+        }
+        check($db->query("SELECT COUNT(*) FROM ai_settings WHERE api_key<>''")->fetchColumn()==0,'no new plaintext key');
+        expectRefusal(fn()=>$writer->save('groq','test-model','',''),'no cross-provider key reuse');
+    } finally { if (is_file($path)) unlink($path); }
+}
 echo "$checks checks passed.\n";
 

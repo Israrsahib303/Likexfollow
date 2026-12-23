@@ -100,7 +100,7 @@ if (isset($_GET['send_verify'])) {
         }
 
         $verify_link = SITE_URL . '/verify.php?token=' . $token;
-        $subject = "Verify Your Account - " . ($GLOBALS['settings']['site_name'] ?? 'SubHub');
+        $subject = "Verify Your Account - " . (lfBrand()['site_name']);
         $body = "Hi " . $u['name'] . ",<br><br>Your account is pending verification. Please click below to verify and avoid suspension:<br><br>";
         $body .= "<a href='$verify_link' style='background:#0071e3;color:#fff;padding:10px 20px;text-decoration:none;border-radius:5px;'>Verify Now</a>";
         

@@ -6,7 +6,7 @@ $user_id = (int)$_SESSION['user_id'];
 
 // --- 1. SETTINGS & LOGO SETUP ---
 $receipt_logo=lfImage('site_logo');
-$wa_number = $settings['whatsapp_number'] ?? '+92 309 7856447'; 
+$wa_number=lfBrand()['whatsapp_number']; 
 
 // --- 2. HANDLE PURCHASE ---
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['buy_product'])) {

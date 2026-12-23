@@ -234,7 +234,7 @@ body { background-color: #f3f4f6; }
                                 <div class="product-flex">
                                     <img src="../assets/img/icons/<?= !empty($o['product_icon']) ? htmlspecialchars($o['product_icon']) : 'default.png' ?>" 
                                          class="p-icon" 
-                                         onerror="this.src='../assets/img/logo.png'">
+                                         onerror="this.onerror=null;this.src='<?=lfE(lfImage('site_logo'))?>'" >
                                     <div>
                                         <span class="p-name"><?= htmlspecialchars($o['product_name']) ?></span>
                                         <span class="order-ref">#<?= $o['code'] ?></span>

@@ -64,7 +64,7 @@ if (isset($_SESSION['user_id'])) {
 $user_id=(int)($_SESSION['user_id']??0);
 $user_balance = getUserBalance($_SESSION['user_id']);
 $current_page = basename($_SERVER['PHP_SELF']);
-$site_name = $GLOBALS['settings']['site_name'] ?? 'LikexFollow';
+$site_name = lfBrand()['site_name'];
 $logo = $GLOBALS['settings']['site_logo'] ?? '';
 
 // --- 💵 CURRENCY SETUP ---

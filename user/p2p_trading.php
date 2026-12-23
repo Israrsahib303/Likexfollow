@@ -16,7 +16,7 @@ $usdt_eq = ($bal > 0 && $sell_rate > 0) ? ($bal / $sell_rate) : 0.00;
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>P2P Trading | Beast9</title>
+<title>P2P Trading · <?=lfE(lfBrand()['site_name'])?></title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -236,6 +236,8 @@ $usdt_eq = ($bal > 0 && $sell_rate > 0) ? ($bal / $sell_rate) : 0.00;
 
 <div class="modal-overlay" id="buyModal">
     <form class="sheet-modal" method="POST" action="buy_usdt_action.php">
+        <input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
+        <input type="hidden" name="request_id" value="<?=bin2hex(random_bytes(16))?>">
         <input type="hidden" name="exchange_id" id="m_id">
         <input type="hidden" name="rate" value="<?= $sell_rate ?>">
         
@@ -250,7 +252,7 @@ $usdt_eq = ($bal > 0 && $sell_rate > 0) ? ($bal / $sell_rate) : 0.00;
             <label class="fb-label">You Buy (USDT)</label>
             <div class="fb-input-wrap">
                 <i class="fa-solid fa-coins fb-icon"></i>
-                <input type="number" name="amount_usdt" id="inp_amt" class="fb-input" placeholder="Min 10" step="any" required>
+                <input type="number" name="amount_usdt" id="inp_amt" class="fb-input" placeholder="Enter amount" step="0.01" required>
             </div>
             
             <div class="live-calc-box">

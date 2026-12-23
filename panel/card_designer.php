@@ -83,7 +83,7 @@ if(!isset($config['elements'])) $config = $defaultConfig;
 $elements = $config['elements'];
 
 // Helpers
-$siteLogo = !empty($GLOBALS['settings']['site_logo']) ? "../assets/img/".$GLOBALS['settings']['site_logo'] : "https://via.placeholder.com/150x50?text=LOGO";
+$siteLogo=lfImage('site_logo');
 function styleMap($k) { $map=['fontSize'=>'font-size','bg'=>'background-color','textAlign'=>'text-align','fontWeight'=>'font-weight','radius'=>'border-radius','borderLeft'=>'border-left','lineHeight'=>'line-height','alignItems'=>'align-items','justifyContent'=>'justify-content','display'=>'display','padding'=>'padding','color'=>'color','border'=>'border']; return $map[$k]??$k; }
 ?>
 

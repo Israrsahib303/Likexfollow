@@ -30,6 +30,7 @@ $saved=(bool)lfQuery($db,'SELECT id FROM user_favorite_services WHERE user_id=? 
 <form method="post" action="<?=lfE(lfBase('user/favorites.php'))?>" style="margin-top:12px">
 <input type="hidden" name="service" value="<?=$id?>"><input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
 <button class="il-light" name="<?=$saved?'remove':'save'?>" value="1"><?=lfIcon('spark',18)?> <?=$saved?'Remove from saved':'Save service'?></button>
+<a class="il-light" style="margin-top:8px" href="<?=lfE(lfBase('user/service_card.php?id='.$id))?>"><?=lfIcon('layers',18)?> Create card</a>
 </form><?php endif;?>
 </section>
 <section class="il-panel">

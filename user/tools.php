@@ -8,7 +8,7 @@ include '_smm_header.php';
 
 <style>
 /* =========================================================
-   LikeXFollow Advanced Free Tools
+   Creator tools
    Everything is scoped to #lfToolsApp so the website header,
    footer and existing theme remain untouched.
    ========================================================= */
@@ -1825,7 +1825,7 @@ include '_smm_header.php';
             <div class="lf-tool-grid">
                 <div class="lf-field">
                     <label class="lf-label" for="bio-name">Name / brand</label>
-                    <input class="lf-input" id="bio-name" type="text" placeholder="e.g. Ali / LikeXFollow" maxlength="45">
+                    <input class="lf-input" id="bio-name" type="text" placeholder="e.g. Ali / <?=lfE(lfBrand()['site_name'])?>" maxlength="45">
                 </div>
                 <div class="lf-field">
                     <label class="lf-label" for="bio-niche">Niche / profession</label>
@@ -2051,7 +2051,7 @@ include '_smm_header.php';
 
         "qr-maker": () => `
             <div class="lf-tool-grid">
-                <div class="lf-field lf-span-2"><label class="lf-label" for="qr-text">Text or URL</label><textarea class="lf-textarea" id="qr-text" placeholder="https://likexfollow.com" style="min-height:90px"></textarea></div>
+                <div class="lf-field lf-span-2"><label class="lf-label" for="qr-text">Text or URL</label><textarea class="lf-textarea" id="qr-text" placeholder="<?=lfE(lfBase())?>" style="min-height:90px"></textarea></div>
                 <div class="lf-field"><label class="lf-label" for="qr-size">Size</label><select class="lf-select" id="qr-size"><option value="200">200 × 200</option><option value="300" selected>300 × 300</option><option value="500">500 × 500</option><option value="800">800 × 800</option></select></div>
                 <div class="lf-field"><label class="lf-label" for="qr-margin">Quiet margin</label><select class="lf-select" id="qr-margin"><option value="10">Normal</option><option value="20">Wide</option><option value="0">None</option></select></div>
             </div>
@@ -2070,7 +2070,7 @@ include '_smm_header.php';
             <div class="lf-result" id="b64-result"></div>`,
 
         "json-tool": () => `
-            <div class="lf-field"><label class="lf-label" for="json-input">JSON data</label><textarea class="lf-textarea" id="json-input" style="min-height:260px;font-family:ui-monospace,monospace" spellcheck="false" placeholder='{"name":"LikeXFollow","free":true}'></textarea></div>
+            <div class="lf-field"><label class="lf-label" for="json-input">JSON data</label><textarea class="lf-textarea" id="json-input" style="min-height:260px;font-family:ui-monospace,monospace" spellcheck="false" placeholder="<?=lfE(json_encode(['name'=>lfBrand()['site_name'],'free'=>true]))?>" ></textarea></div>
             <div class="lf-actions"><button class="lf-btn lf-btn-small" type="button" data-action="json-format">Format</button><button class="lf-btn lf-btn-secondary lf-btn-small" type="button" data-action="json-minify">Minify</button><button class="lf-btn lf-btn-secondary lf-btn-small" type="button" data-action="json-sort">Sort keys</button><button class="lf-btn lf-btn-secondary lf-btn-small" type="button" data-action="json-validate">Validate</button><button class="lf-btn lf-btn-secondary lf-btn-small" type="button" data-copy="#json-input">Copy</button></div>
             <div class="lf-result" id="json-result"></div>`,
 
@@ -2080,7 +2080,7 @@ include '_smm_header.php';
 
         "utm-builder": () => `
             <div class="lf-tool-grid">
-                <div class="lf-field lf-span-2"><label class="lf-label" for="utm-url">Website URL</label><input class="lf-input" id="utm-url" type="url" placeholder="https://likexfollow.com/page"></div>
+                <div class="lf-field lf-span-2"><label class="lf-label" for="utm-url">Website URL</label><input class="lf-input" id="utm-url" type="url" placeholder="<?=lfE(lfBase())?>page"></div>
                 <div class="lf-field"><label class="lf-label" for="utm-source">Campaign source *</label><input class="lf-input" id="utm-source" type="text" placeholder="instagram"></div>
                 <div class="lf-field"><label class="lf-label" for="utm-medium">Campaign medium *</label><input class="lf-input" id="utm-medium" type="text" placeholder="social"></div>
                 <div class="lf-field"><label class="lf-label" for="utm-campaign">Campaign name *</label><input class="lf-input" id="utm-campaign" type="text" placeholder="summer_sale"></div>
@@ -2096,7 +2096,7 @@ include '_smm_header.php';
                 <div class="lf-field lf-span-2"><label class="lf-label" for="meta-desc">Description <span class="lf-label-hint" id="meta-desc-count">0/160</span></label><textarea class="lf-textarea" id="meta-desc" style="min-height:90px" maxlength="300" placeholder="Short, useful page description..."></textarea></div>
                 <div class="lf-field"><label class="lf-label" for="meta-url">Canonical URL</label><input class="lf-input" id="meta-url" type="url" placeholder="https://example.com/page"></div>
                 <div class="lf-field"><label class="lf-label" for="meta-image">Social image URL</label><input class="lf-input" id="meta-image" type="url" placeholder="https://example.com/image.jpg"></div>
-                <div class="lf-field"><label class="lf-label" for="meta-site">Site name</label><input class="lf-input" id="meta-site" type="text" placeholder="LikeXFollow"></div>
+                <div class="lf-field"><label class="lf-label" for="meta-site">Site name</label><input class="lf-input" id="meta-site" type="text" placeholder="<?=lfE(lfBrand()['site_name'])?>"></div>
                 <div class="lf-field"><label class="lf-label" for="meta-type">Open Graph type</label><select class="lf-select" id="meta-type"><option value="website">website</option><option value="article">article</option><option value="product">product</option><option value="profile">profile</option></select></div>
             </div>
             <div class="lf-actions"><button class="lf-btn" type="button" data-action="meta-tags">Generate tags</button></div>
@@ -5429,7 +5429,7 @@ include '_smm_header.php';
             try {
                 await runAction(actionButton.dataset.action);
             } catch (error) {
-                console.error("LikeXFollow tool error:", error);
+                console.error("Tool error", error);
                 toast("Unexpected error — input check karke dobara try karein.");
             }
         }

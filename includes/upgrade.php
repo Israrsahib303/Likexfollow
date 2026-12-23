@@ -34,7 +34,7 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
                 'ban_show_contact'=>'TINYINT DEFAULT 0','role'=>"ENUM('user','admin','staff') NOT NULL DEFAULT 'user'",
                 'permissions'=>'TEXT','phone'=>'VARCHAR(50)','one_signal_id'=>'VARCHAR(255)'
             ],
-            'ai_settings'=>['created_at'=>'TIMESTAMP DEFAULT CURRENT_TIMESTAMP'],
+            'ai_settings'=>['lf_secret'=>'TEXT','created_at'=>'TIMESTAMP DEFAULT CURRENT_TIMESTAMP'],
             'products'=>['original_price'=>'DECIMAL(10,2) DEFAULT 0','language'=>"VARCHAR(50) DEFAULT 'English'",'cost_price'=>'DECIMAL(15,2) DEFAULT 0'],
             'settings'=>['child_panel_price'=>'DECIMAL(12,2) DEFAULT NULL','rental_panel_price'=>'DECIMAL(12,2) DEFAULT NULL']
         ];
@@ -79,6 +79,8 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
             "refill_requests (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, order_id VARCHAR(255) NOT NULL, provider_id INT DEFAULT 0, api_order_id VARCHAR(255), refill_type VARCHAR(20) DEFAULT 'manual', status VARCHAR(50) DEFAULT 'Pending', api_response TEXT, date TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX(order_id,user_id))",
             "seo_blog_categories (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255) NOT NULL, slug VARCHAR(255) UNIQUE NOT NULL)",
             "seo_blogs (id INT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, slug VARCHAR(255) UNIQUE NOT NULL, category_id INT DEFAULT 0, content LONGTEXT, meta_title VARCHAR(255), meta_description VARCHAR(500), primary_keyword VARCHAR(255), lsi_keywords TEXT, featured_image VARCHAR(255), views INT DEFAULT 0, status INT DEFAULT 1, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
+            "lf_exchange_requests (user_id INT NOT NULL, request_id CHAR(32) NOT NULL, PRIMARY KEY(user_id,request_id))",
+            "lf_ai_quota (user_id INT PRIMARY KEY,window_start DATETIME NOT NULL,hits INT NOT NULL)",
             "lf_flash_plans (flash_id INT PRIMARY KEY, variation_id INT NOT NULL)",
             "lf_rental_history (id BIGINT AUTO_INCREMENT PRIMARY KEY,rental_id INT NOT NULL,actor INT NOT NULL,event VARCHAR(100) NOT NULL,created_at DATETIME DEFAULT CURRENT_TIMESTAMP, INDEX(rental_id,id))",
             "panel_rentals (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, panel_type VARCHAR(50), domain VARCHAR(255), admin_user VARCHAR(100), admin_pass VARCHAR(255), currency VARCHAR(10), price_per_month DECIMAL(12,2), status VARCHAR(30) DEFAULT 'Pending', expiry_date DATETIME, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"

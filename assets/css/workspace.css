@@ -271,3 +271,20 @@ html.il-site[data-area=customer] body,html.il-site[data-area=admin] body{backgro
 .il-site #ios-success-modal .ios-success-card{background:var(--il-paper);color:var(--il-ink)}
 .il-site #ios-success-modal .success-title{color:var(--il-ink)}
 .il-site #ios-success-modal .success-msg{color:var(--il-muted)}
+
+.il-site .il-writing .il-split{align-items:start;margin-block:22px}
+.il-site .il-writing-grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));margin-bottom:16px}
+.il-site .il-writing-grid button{justify-content:start;text-align:left;min-height:52px;line-height:1.25}
+.il-site .il-writing-grid [aria-pressed=true]{border-color:var(--il-tone);background:var(--il-glow)}
+.il-site .il-writing #il-output{white-space:pre-wrap;line-height:1.6;overflow-wrap:anywhere}
+.il-site .il-writing #il-output a{margin-top:10px}
+.il-site .il-form .il-actions{flex-wrap:wrap}
+
+.il-site .sh-footer,.il-site .sh-footer>div{flex-wrap:wrap;gap:8px}
+.il-site .sh-footer .btn-link-small,.il-site .sh-footer .btn-ticket{display:inline-flex;gap:4px;align-items:center;text-decoration:none;background:var(--il-glow)!important;color:var(--il-tone)!important}
+.il-site .drawer-panel :is(.drawer-top,.drawer-footer,.mob-group,.mob-header,.mob-item,.mob-sub,.mob-sub-item){background:var(--il-paper)!important;border-color:var(--il-rule)!important}
+.il-site .drawer-panel :is(.mob-active,.logout-btn-styled,.close-btn-styled,.mob-arrow){color:var(--il-tone)!important;background:var(--il-glow)!important;border-color:var(--il-rule)!important}
+.il-site :is(#lfToolsApp,#lfToolsPortal){--lf-primary:var(--il-primary);--lf-primary-2:var(--il-deep);--lf-primary-3:var(--il-accent);--lf-primary-soft:var(--il-glow);--lf-primary-softer:var(--il-canvas);--lf-ink:var(--il-ink);--lf-muted:var(--il-muted);--lf-line:var(--il-rule);--lf-white:var(--il-paper);--lf-radius-xl:var(--il-r);--lf-shadow:var(--il-shadow);font-family:var(--il-font);background:var(--il-canvas)}
+.il-site .il-actions{flex-wrap:wrap}
+.il-site[data-mode=dark] :is(.admin-card,.settings-card,.app-header,.checkout-box,.admin-container .card,.plan-card,.table-card,.log-card,.login-box,.s-card,.card-header,.pricing-card,.table-container,.btn-link-small,.sh-card .qty-grey-box,.wallet-container,.receipt-wrapper,.dashboard-card,.ticket-card,.faq-card,.table-box,.sheet-modal,.fb-group,.price-box,.sub-card,.price-card,.modal-card,.input-field,.form-control,.filter-box,.filter-bar,.alert-box,.status-card,.provider-card,.user-card,.modal-content,.modal-box,.form-wrapper,.user-table,.settings-section,.search-wrapper,.section-card,.chart-container){background-color:var(--il-paper)!important;color:var(--il-ink)!important;border-color:var(--il-rule)!important}
+.il-site[data-mode=dark] :is(.stat-name,.form-group>label,.input-label,.section-title,.header-title,.report-title,.name-text,.nav-title,.page-heading,.sh-title,.sh-stat-val,.sh-stat-item,.sh-subtitle,.service-name,.st-head,.modal-title,.product-name,.card-name,.sh-card .card-divider,.svc-name){color:var(--il-ink)!important;border-color:var(--il-rule)!important}

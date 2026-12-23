@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 
                 $reset_link = SITE_URL . '/reset_password.php?token=' . $token;
 
-                $subject = "Password Reset Request for " . ($GLOBALS['settings']['site_name'] ?? 'SubHub');
+                $subject = "Password Reset Request for " . (lfBrand()['site_name']);
                 $body = "Hi " . $user['name'] . ",<br><br>We received a request to reset your password. Click the link below to reset it:<br><br>";
                 $body .= "<a href='$reset_link' style='background:#6366f1;color:#fff;padding:10px 20px;text-decoration:none;border-radius:5px;'>Reset Password</a><br><br>";
                 $body .= "This link will expire in 1 hour.<br><br>If you did not request this, please ignore this email.";
@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Forgot Password - <?php echo $GLOBALS['settings']['site_name'] ?? 'SubHub'; ?></title>
+    <title>Forgot Password - <?php echo lfE(lfBrand()['site_name']); ?></title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
@@ -196,11 +196,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     <div class="auth-card">
         
         <div class="logo-area">
-            <?php if (!empty($GLOBALS['settings']['site_logo'])): ?>
-                <img src="assets/img/<?php echo sanitize($GLOBALS['settings']['site_logo']); ?>" alt="Logo" class="site-logo">
-            <?php else: ?>
-                <div style="font-size:2rem; margin-bottom:10px;">🔐</div>
-            <?php endif; ?>
+            <a class="il-auth-brand" href="index.php"><?=lfLogo()?></a>
             <h1 class="auth-title">Forgot Password?</h1>
             <p class="auth-desc">No worries! Enter your email and we'll send you reset instructions.</p>
         </div>

@@ -11,14 +11,7 @@ $orders = $db->query("
     ORDER BY o.id DESC
 ")->fetchAll();
 
-// --- LOGO FIX ---
-// We use a root-relative path (starting with /) so it works from any folder
-$logo_path = "/assets/img/logo.png";
-
-// If database has a specific logo URL, use that instead
-if (!empty($GLOBALS['settings']['site_logo'])) {
-    $logo_path = $GLOBALS['settings']['site_logo'];
-}
+$logo_path=lfE(lfImage('site_logo'));
 ?>
 
 <!DOCTYPE html>
@@ -26,7 +19,7 @@ if (!empty($GLOBALS['settings']['site_logo'])) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Crypto History | Beast9</title>
+<title>Crypto History · <?=lfE(lfBrand()['site_name'])?></title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -327,7 +320,7 @@ if (!empty($GLOBALS['settings']['site_logo'])) {
                 <img src="<?= $logo_path ?>" 
                      class="rh-logo" 
                      alt="Site Logo"
-                     onerror="this.onerror=null; this.src='../assets/img/logo.png';">
+                     >
                      
                 <div style="font-size:11px; letter-spacing:2px; opacity:0.9; text-transform:uppercase;">Transaction Receipt</div>
                 
@@ -373,7 +366,7 @@ if (!empty($GLOBALS['settings']['site_logo'])) {
                 </div>
                 
                 <div style="margin-top:25px; font-size:10px; color:#cbd5e1; font-weight:600; text-transform:uppercase; letter-spacing:1px;">
-                    Authorized by Beast9 Team
+                    <?=lfE(lfBrand()['site_name'])?>
                 </div>
             </div>
         </div>

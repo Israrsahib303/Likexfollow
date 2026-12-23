@@ -226,7 +226,7 @@ function resetTours() {
 </style>
 
 <footer style="text-align:center; padding:20px; color:var(--text-muted, #94a3b8); font-size:0.85rem; margin-top:auto;">
-    &copy; <?= date('Y') ?> <?= sanitize($GLOBALS['settings']['site_name'] ?? 'SubHub') ?>. All rights reserved.
+    &copy; <?= date('Y') ?> <?= sanitize(lfBrand()['site_name']) ?>. All rights reserved.
 </footer>
 
 <?php include_once __DIR__ . '/_broadcast_modal.php'; ?>
@@ -271,7 +271,7 @@ document.addEventListener("DOMContentLoaded", () => { showInstallButton(false); 
 
 <?php if(($GLOBALS['settings']['float_status'] ?? '0') == '1'): 
     $f_app = $GLOBALS['settings']['float_app'] ?? 'whatsapp';
-    $f_num = $GLOBALS['settings']['float_num'] ?? '';
+    $f_num = $f_app==='whatsapp' ? lfBrand()['whatsapp_number'] : preg_replace('/[^a-zA-Z0-9_]/','',$GLOBALS['settings']['float_num']??'');
     $f_msg = $GLOBALS['settings']['float_msg'] ?? 'Hi';
     $f_pos = ($GLOBALS['settings']['float_pos'] ?? 'right') == 'left' ? 'left:20px;' : 'right:20px;';
     

@@ -440,11 +440,12 @@ try {
                     </div>
                     
                     <div class="sh-footer card-divider">
-                        <div style="display:flex; align-items:center; gap:5px;"><span>📅 <?= date('d M, Y h:i A', strtotime($order['created_at'])) ?></span></div>
+                        <div style="display:flex; align-items:center; gap:5px;"><span><?= date('d M, Y h:i A', strtotime($order['created_at'])) ?></span></div>
                         
                         <div style="display:flex; align-items:center; gap:8px;">
+                            <a class="btn-link-small" href="share_card.php?id=<?=(int)$order['id']?>"><?=lfIcon('down',15)?> Receipt</a>
                             <a href="tickets.php?subject=Issue+with+Order+<?= $order['id'] ?>" class="btn-ticket" title="Report Issue">
-                                <i class="fa-solid fa-headset"></i>
+                                <?=lfIcon('support',16)?>
                             </a>
 
                             <span style="font-weight: 700; color: var(--text-dark); background: var(--hover-bg); padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; border: 1px solid var(--border-color);">

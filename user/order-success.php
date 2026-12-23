@@ -44,8 +44,8 @@ $date_purchased = date('d M, Y', $start_ts);
 $date_expires = date('d M, Y', $end_ts);
 
 // 4. SETTINGS
-$site_logo = $GLOBALS['settings']['site_logo'] ?? '';
-$site_name = $GLOBALS['settings']['site_name'] ?? 'SubHub';
+$site_logo=lfImage('site_logo');
+$site_name = lfBrand()['site_name'];
 $admin_wa = $GLOBALS['settings']['whatsapp_number'] ?? '';
 $wa_msg = urlencode("Salam! I purchased *{$order['product_name']}*.\nOrder ID: #{$order['code']}");
 $wa_link = "https://wa.me/{$admin_wa}?text=$wa_msg";
@@ -56,7 +56,7 @@ $wa_link = "https://wa.me/{$admin_wa}?text=$wa_msg";
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Order Successful - <?= $site_name ?></title>
+    <title>Order Successful - <?=lfE($site_name)?></title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     
@@ -148,7 +148,7 @@ $wa_link = "https://wa.me/{$admin_wa}?text=$wa_msg";
     <div class="receipt-card" id="receipt">
         <div class="receipt-header">
             <?php if ($site_logo): ?>
-                <img src="../assets/img/<?php echo sanitize($site_logo); ?>" class="site-logo" alt="Logo">
+                <img src="<?=lfE($site_logo)?>" class="site-logo" alt="Logo">
             <?php else: ?>
                 <div class="site-text"><?php echo sanitize($site_name); ?></div>
             <?php endif; ?>

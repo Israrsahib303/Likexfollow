@@ -259,6 +259,7 @@ body {
                         </div>
                     </div>
 
+                    <a class="il-light" href="share_card.php?kind=subscription&amp;id=<?=(int)$order['id']?>"><?=lfIcon('down',16)?> Receipt</a>
                     <?php if (!empty($order['service_username'])): ?>
                         <button class="btn-view" onclick="toggleCreds(this, 'creds-<?php echo $order['id']; ?>')">
                             <span>View Credentials</span>

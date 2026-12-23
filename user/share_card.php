@@ -1,230 +1,84 @@
 <?php
-require_once __DIR__ . '/../includes/db.php';
-require_once __DIR__ . '/../includes/helpers.php';
-
-// Agar user login nahi hai to login page par bhejo
-if (!isset($_SESSION['user_id'])) {
-    redirect('../login.php');
+require_once __DIR__.'/../includes/helpers.php';
+requireLogin();
+if (isset($_GET['svc'])) {
+    header('Location: service_card.php?id='.(int)$_GET['svc'],true,302);
+    exit;
 }
-
-$user_id = $_SESSION['user_id'];
-$site_name = $GLOBALS['settings']['site_name'] ?? 'Beast Panel';
-$wa_number = $GLOBALS['settings']['whatsapp_number'] ?? '';
-
-// --- 1. DETERMINE MODE (Receipt vs Marketing) ---
-$mode = 'marketing'; // Default
-$data = [];
-
-if (isset($_GET['id'])) {
-    // === RECEIPT MODE (Order ID) ===
-    $mode = 'receipt';
-    $order_id = (int)$_GET['id'];
-    
-    // Fetch Order
-    $stmt = $db->prepare("SELECT o.*, s.name as service_name FROM smm_orders o JOIN smm_services s ON o.service_id = s.id WHERE o.id = ? AND o.user_id = ?");
-    $stmt->execute([$order_id, $user_id]);
-    $order = $stmt->fetch();
-    
-    if(!$order) {
-        // Try Subscription Table
-        $stmt = $db->prepare("SELECT o.*, p.name as service_name FROM orders o JOIN products p ON o.product_id = p.id WHERE o.id = ? AND o.user_id = ?");
-        $stmt->execute([$order_id, $user_id]);
-        $order = $stmt->fetch();
-    }
-
-    if($order) {
-        $data['name'] = $order['service_name'];
-        $data['price'] = $order['charge'] ?? $order['total_price'];
-        $data['status'] = '✅ PAID / ACTIVE';
-        $data['tag'] = 'VERIFIED PURCHASE';
-        $data['qty'] = $order['quantity'] ?? '1 Month';
-        $data['color'] = '#10b981'; // Green for Success
-    }
-
-} elseif (isset($_GET['svc'])) {
-    // === MARKETING MODE (Service ID) ===
-    $mode = 'offer';
-    $svc_id = (int)$_GET['svc'];
-    
-    // Fetch Service
-    $stmt = $db->prepare("SELECT * FROM smm_services WHERE id = ?");
-    $stmt->execute([$svc_id]);
-    $svc = $stmt->fetch();
-
-    if($svc) {
-        $data['name'] = $svc['name'];
-        $data['price'] = $svc['service_rate']; // Rate per 1000
-        $data['status'] = '🔥 HOT SELLING';
-        $data['tag'] = 'LIMITED TIME OFFER';
-        $data['qty'] = 'Per 1000';
-        $data['color'] = '#f59e0b'; // Orange for Offer
-    }
+$id=(int)($_GET['id']??0);
+$uid=(int)$_SESSION['user_id'];
+$kind=($_GET['kind']??'')==='subscription'?'subscription':'service';
+if ($kind==='service') {
+    $record=lfQuery($db,"SELECT o.id,COALESCE(NULLIF(o.service_name,''),s.name) AS label,o.charge AS total,o.refund_paid,o.status,o.quantity AS units,o.created_at
+        FROM smm_orders o LEFT JOIN smm_services s ON s.id=o.service_id WHERE o.id=? AND o.user_id=?",[$id,$uid])->fetch(PDO::FETCH_ASSOC);
+} else {
+    $record=lfQuery($db,"SELECT o.id,p.name AS label,o.total_price AS total,NULL AS refund_paid,o.status,o.duration_months AS units,o.created_at
+        FROM orders o JOIN products p ON o.product_id=p.id WHERE o.id=? AND o.user_id=?",[$id,$uid])->fetch(PDO::FETCH_ASSOC);
 }
-
-if (empty($data)) die("Invalid Link");
-
-// --- 2. PENDU FRIENDLY VISUALS ---
-// Naam aur Rang khud set karein taake anpadh banda bhi rang dekh kar samajh jaye
-$bg_color = "#4f46e5"; // Default Blue
-$icon_emoji = "🚀";
-
-if (stripos($data['name'], 'Netflix') !== false) { $bg_color = "#E50914"; $icon_emoji = "🍿"; }
-elseif (stripos($data['name'], 'TikTok') !== false) { $bg_color = "#000000"; $icon_emoji = "🎵"; }
-elseif (stripos($data['name'], 'Instagram') !== false) { $bg_color = "#E1306C"; $icon_emoji = "📸"; }
-elseif (stripos($data['name'], 'YouTube') !== false) { $bg_color = "#FF0000"; $icon_emoji = "▶️"; }
-elseif (stripos($data['name'], 'PUBG') !== false) { $bg_color = "#facc15"; $icon_emoji = "🔫"; }
-
+if (!$record) { http_response_code(404);exit('Order unavailable.'); }
+header('Cache-Control: private, no-store');
+include '_header.php';
+$info=[
+    'Order'=>ucfirst($kind).' #'.$id,
+    'Date'=>$record['created_at'],
+    'Status'=>ucfirst(str_replace('_',' ',$record['status'])),
+    $kind==='service'?'Quantity':'Months'=>number_format($record['units']),
+    'Order total'=>'PKR '.number_format($record['total'],2)
+];
+if ($record['refund_paid']!==null) {
+    $info['Refund recorded']='PKR '.number_format($record['refund_paid'],2);
+    $info['Net amount']='PKR '.number_format($record['total']-$record['refund_paid'],2);
+}
 ?>
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Share Card</title>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <style>
-        body {
-            background-color: #eef2ff;
-            font-family: 'Outfit', sans-serif;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            min-height: 100vh; margin: 0; padding: 20px;
-        }
-
-        /* --- THE POSTER --- */
-        .poster {
-            width: 100%; max-width: 380px;
-            background: #fff;
-            border-radius: 24px;
-            box-shadow: 0 30px 60px -15px rgba(0,0,0,0.25);
-            overflow: hidden;
-            position: relative;
-            text-align: center;
-            border: 6px solid #fff;
-        }
-
-        /* Top Banner */
-        .poster-top {
-            background: <?= $data['color'] ?>; color: #fff;
-            padding: 12px; font-weight: 800; font-size: 1.1rem;
-            text-transform: uppercase; letter-spacing: 1px;
-        }
-
-        /* Main Content */
-        .poster-content {
-            padding: 30px 20px;
-            background: radial-gradient(circle at top, #fff 40%, #f8fafc 100%);
-        }
-
-        /* Huge Icon */
-        .p-icon {
-            font-size: 5rem; margin-bottom: 10px;
-            filter: drop-shadow(0 15px 15px rgba(0,0,0,0.15));
-            display: inline-block;
-            animation: float 3s ease-in-out infinite;
-        }
-
-        /* Product Title */
-        .p-title {
-            font-size: 1.8rem; font-weight: 900; line-height: 1.2;
-            color: #1e293b; margin-bottom: 5px;
-        }
-        
-        /* Category Badge */
-        .p-badge {
-            display: inline-block; background: #f1f5f9; color: #64748b;
-            padding: 5px 12px; border-radius: 50px; font-size: 0.8rem; font-weight: 700;
-            text-transform: uppercase; margin-bottom: 25px;
-        }
-
-        /* Price Area (Eye Catching) */
-        .p-price-box {
-            background: <?= $bg_color ?>; color: #fff;
-            padding: 15px; border-radius: 16px;
-            box-shadow: 0 10px 25px -5px <?= $bg_color ?>80;
-            transform: rotate(-2deg); margin: 0 20px;
-        }
-        .p-price-lbl { font-size: 0.8rem; opacity: 0.9; font-weight: 600; text-transform: uppercase; }
-        .p-price-val { font-size: 2.2rem; font-weight: 900; }
-
-        /* Footer (Marketing) */
-        .poster-foot {
-            background: #1e293b; padding: 15px; color: #fff;
-        }
-        .foot-wa {
-            display: flex; align-items: center; justify-content: center; gap: 10px;
-            font-size: 1.2rem; font-weight: 800; color: #4ade80;
-        }
-
-        /* --- BUTTONS --- */
-        .btn-group { display: flex; gap: 10px; margin-top: 25px; width: 100%; max-width: 380px; }
-        .btn {
-            flex: 1; padding: 15px; border: none; border-radius: 12px;
-            font-weight: 700; font-size: 1rem; cursor: pointer;
-            display: flex; align-items: center; justify-content: center; gap: 8px;
-            transition: 0.2s; text-decoration: none;
-        }
-        .btn-save { background: #fff; border: 2px solid #e2e8f0; color: #334155; }
-        .btn-share { background: #25D366; color: #fff; box-shadow: 0 10px 20px rgba(37, 211, 102, 0.3); }
-        .btn:hover { transform: translateY(-3px); }
-
-        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-    </style>
-<?php  if(defined('SITE_URL')) lfDesignHead('customer'); ?></head>
-<body>
-
-    <div class="poster" id="card">
-        <div class="poster-top">
-            <?= $data['status'] ?>
-        </div>
-        
-        <div class="poster-content">
-            <div class="p-icon"><?= $icon_emoji ?></div>
-            <div class="p-title"><?= $data['name'] ?></div>
-            <div class="p-badge"><?= $data['tag'] ?></div>
-
-            <div class="p-price-box">
-                <div class="p-price-lbl">Sirf (Only)</div>
-                <div class="p-price-val"><?= formatCurrency($data['price']) ?></div>
-                <div class="p-price-lbl" style="margin-top:5px; font-size:0.7rem;"><?= $data['qty'] ?></div>
-            </div>
-        </div>
-
-        <div class="poster-foot">
-            <div style="font-size:0.8rem; margin-bottom:5px; opacity:0.7;">Order on WhatsApp 👇</div>
-            <div class="foot-wa">
-                <img src="../assets/img/icons/Whatsapp.png" width="24"> <?= $wa_number ?>
-            </div>
-        </div>
+<main class="il-work-list il-wrap" style="max-width:570px">
+    <a class="il-kicker" href="<?=$kind==='service'?'smm_history.php':'sub_orders.php'?>">Back to orders</a>
+    <section id="il-receipt" class="il-panel" style="margin-block:18px;overflow-wrap:anywhere">
+        <?=lfLogo()?>
+        <h1 class="il-heading" style="font-size:29px"><?=lfE($record['label']?:'Order details')?></h1>
+        <?php foreach ($info as $k=>$v):?><div class="il-ledger-row"><span><?=lfE($k)?></span><strong><?=lfE($v)?></strong></div><?php endforeach;?>
+        <p class="il-note">This summary shows the order status at the time of export.</p>
+    </section>
+    <div class="il-actions">
+        <button class="il-action" id="il-export"><?=lfIcon('down',18)?> Save PNG</button>
+        <button class="il-light" type="button" onclick="window.print()">Print</button>
     </div>
-
-    <div class="btn-group">
-        <button class="btn btn-save" onclick="saveCard()">
-            📸 Save
-        </button>
-        <a href="https://wa.me/?text=Check%20this%20amazing%20offer!%20<?= urlencode($data['name']) ?>%20for%20<?= formatCurrency($data['price']) ?>" class="btn btn-share">
-            🚀 Share
-        </a>
-    </div>
-
-    <p style="margin-top:20px; color:#64748b; font-size:0.9rem;">
-        <a href="index.php" style="color:#64748b; text-decoration:none;">← Back Home</a>
-    </p>
-
-    <script>
-    function saveCard() {
-        const btn = document.querySelector('.btn-save');
-        btn.innerText = '⏳ Saving...';
-        html2canvas(document.getElementById('card'), { scale: 3 }).then(canvas => {
-            let link = document.createElement('a');
-            link.download = 'Offer-<?= time() ?>.png';
-            link.href = canvas.toDataURL('image/png');
-            link.click();
-            btn.innerText = '📸 Save';
-        });
+</main>
+<style>@media print{body *{visibility:hidden}#il-receipt,#il-receipt *{visibility:visible}#il-receipt{position:absolute;left:0;top:0;background:white!important;color:black!important;width:100%}}</style>
+<script>
+document.getElementById('il-export').addEventListener('click',async function(){
+    const card=document.getElementById('il-receipt'),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+    const props=getComputedStyle(document.documentElement),primary=props.getPropertyValue('--il-primary').trim();
+    const name=<?=json_encode(lfBrand()['site_name'],JSON_HEX_TAG|JSON_INVALID_UTF8_SUBSTITUTE)?>;
+    const rows=card.querySelectorAll('.il-ledger-row');
+    ctx.font='bold 42px system-ui';
+    const lines=[''];
+    for(const c of card.querySelector('h1').textContent){
+        if(ctx.measureText(lines.at(-1)+c).width>892)lines.push('');
+        lines[lines.length-1]+=c;
     }
-    </script>
+    canvas.width=1024;canvas.height=347+lines.length*58+rows.length*77;
+    ctx.fillStyle='#ffffff';ctx.fillRect(0,0,1024,canvas.height);
+    ctx.fillStyle=primary;ctx.fillRect(0,0,1024,166);
+    const logo=card.querySelector('img');
+    let left=64;
+    if(logo && logo.complete && logo.naturalWidth>0){
+        const w=Math.min(260,Math.round(74*logo.naturalWidth/logo.naturalHeight));
+        ctx.fillStyle='white';ctx.fillRect(52,34,w+24,98);
+        ctx.drawImage(logo,64,46,w,74);left+=w+32;
+    }
+    ctx.fillStyle='#ffffff';ctx.font='bold 34px system-ui';ctx.fillText(name,left,94,955-left);
+    let y=248;ctx.fillStyle='#201634';ctx.font='bold 42px system-ui';
+    for (const line of lines){ctx.fillText(line,64,y);y+=58;}
+    for (const row of rows) {
+        ctx.fillStyle='#665d79';ctx.font='29px system-ui';ctx.textAlign='left';ctx.fillText(row.children[0].innerText,64,y,328);
+        ctx.fillStyle='#201634';ctx.font='bold 29px system-ui';ctx.textAlign='right';ctx.fillText(row.children[1].innerText,960,y,550);
+        y+=77;
+    }
+    ctx.fillStyle='#665d79';ctx.textAlign='left';ctx.font='24px system-ui';
+    ctx.fillText(card.querySelector('.il-note').textContent,64,y+23,896);
+    const link=document.createElement('a');
+    link.download='order-<?=$kind?>-<?=$id?>.png';link.href=canvas.toDataURL('image/png');link.click();
+});
+</script>
+<?php include '_footer.php';
 
-</body>
-</html>
