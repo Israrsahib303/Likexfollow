@@ -43,6 +43,7 @@ include '_header.php';
 <a class="il-path" href="<?=$file?>"><span class="il-badge"><?=lfIcon($icon,21)?></span><b><?=$title?></b></a>
 <?php endforeach;?>
 </nav>
+<?php include __DIR__.'/flash_banner.php';?>
 <div class="il-refresh"><span class="il-dot"></span><span id="il-updated" role="status">Updated <?=lfE($buyer['time'])?></span><button type="button" id="il-refresh">Refresh</button></div>
 <div class="il-split">
 <?php lfChart($activity,true); ?>

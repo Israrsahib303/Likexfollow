@@ -260,3 +260,14 @@ html.il-site[data-area=customer] body,html.il-site[data-area=admin] body{backgro
 .il-site .il-plan strong{display:block;letter-spacing:-.03em;font-size:20px;margin:12px 0 8px}
 .il-site .il-plan small{font-size:14px;font-weight:400;color:var(--il-muted)}
 .il-site .il-rent details{margin:12px 0}.il-site .il-rent summary{cursor:pointer;color:var(--il-tone)}
+
+.il-site .il-sale{background:linear-gradient(120deg,var(--il-paper) 15%,var(--il-glow)),var(--il-paper);margin:20px 0;overflow-wrap:anywhere}
+.il-site .il-sale h2{font-size:22px;letter-spacing:-.045em;margin:8px 0 10px}
+.il-site .il-sale p,.il-site .il-sale details{margin-block:12px 0}
+.il-site .il-sale time{color:var(--il-tone);font-variant-numeric:tabular-nums;font-weight:650}
+.il-site .il-sale del{color:var(--il-muted);margin-right:8px}
+.il-site .il-sale summary{font-weight:650;color:var(--il-tone);cursor:pointer}
+.il-site .il-sale form{margin-bottom:0}
+.il-site #ios-success-modal .ios-success-card{background:var(--il-paper);color:var(--il-ink)}
+.il-site #ios-success-modal .success-title{color:var(--il-ink)}
+.il-site #ios-success-modal .success-msg{color:var(--il-muted)}
