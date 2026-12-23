@@ -1,6 +1,6 @@
 <?php
 // --- ERROR DEBUGGING (Blank page fix) ---
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 error_reporting(E_ALL);
 
 // --- LOGIC BLOCK ---
@@ -11,6 +11,7 @@ $error = '';
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    if (!verifyCsrfToken((string)($_POST['csrf_token']??''))) { http_response_code(422);exit('Please refresh checkout.'); }
     require_once __DIR__ . '/../includes/wallet.class.php';
     require_once __DIR__ . '/../includes/order.class.php';
     
@@ -53,6 +54,9 @@ try {
     $stmt_vars = $db->prepare("SELECT * FROM product_variations WHERE product_id = ? AND is_active = 1 ORDER BY type ASC, duration_months ASC");
     $stmt_vars->execute([$product_id]);
     $variations = $stmt_vars->fetchAll();
+    $book=new RateBook($db,(int)$_SESSION['user_id']);
+    foreach ($variations as &$plan) $plan['price']=$book->subscription($plan['price']);
+    unset($plan);
 } catch (PDOException $e) { $variations = []; }
 ?>
 
@@ -188,7 +192,7 @@ body {
         <div class="prod-desc">Secure & Instant Delivery</div>
     </div>
 
-    <form method="POST" id="checkout-form" action="checkout.php?product_id=<?php echo $product_id; ?>">
+    <form method="POST" id="checkout-form" action="checkout.php?product_id=<?php echo $product_id; ?>"><input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
         
         <span class="plan-label">Choose a Plan</span>
 

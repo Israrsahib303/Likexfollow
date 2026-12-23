@@ -186,7 +186,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         .back-link a:hover { color: #4f46e5; transform: translateX(-3px); }
 
     </style>
-</head>
+<?php  if(defined('SITE_URL')) lfDesignHead('auth'); ?></head>
 <body>
 
     <div class="bg-blob blob-1"></div>

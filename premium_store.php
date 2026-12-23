@@ -124,7 +124,7 @@ $color_themes = [
         ::-webkit-scrollbar-track { background: #f1f1f1; }
         ::-webkit-scrollbar-thumb { background: #c084fc; border-radius: 10px; }
     </style>
-</head>
+<?php require_once __DIR__.'/includes/brand.php'; if (isset($db)) $GLOBALS['settings']=$db->query('SELECT setting_key,setting_value FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR); if(defined('SITE_URL')) lfDesignHead('public'); ?></head>
 <body class="antialiased bg-slate-50">
 
 <section id="premium-store" class="relative py-12 min-h-screen">

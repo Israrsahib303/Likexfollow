@@ -42,7 +42,7 @@ class Order {
             // Agar user_rate -10 hai (Discount), to Price = Base - 10%
             // Agar user_rate +10 hai (Premium), to Price = Base + 10%
             $adjustment = $base_price * ($user_rate / 100);
-            $total_price = $base_price + $adjustment;
+            $total_price = round($base_price + $adjustment,2);
 
             // Price negative nahi ho sakti
             if ($total_price < 0) $total_price = 0;
@@ -104,7 +104,7 @@ class Order {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
             }
-            return ['success' => false, 'error' => 'An internal error occurred: ' . $e->getMessage()];
+            return ['success' => false, 'error' => 'Order could not be confirmed. Check your order history.'];
         }
     }
 }

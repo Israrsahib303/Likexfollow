@@ -3,36 +3,7 @@
 if (session_status() === PHP_SESSION_NONE) session_start();
 require_once 'includes/db.php';
 require_once 'includes/helpers.php';
-
-// --- 🚀 Page metadata STARTS ---
-global $db;
-$current_public_page = basename($_SERVER['PHP_SELF']);
-$current_url = (isset($_SERVER['HTTPS']) ? "https" : "http") . "://$_SERVER[HTTP_HOST]$_SERVER[REQUEST_URI]";
-$user_ip = $_SERVER['REMOTE_ADDR'] ?? 'Unknown';
-$user_agent = $_SERVER['HTTP_USER_AGENT'] ?? 'Unknown';
-
-// Default SEO Fallbacks
-$seo_title = "API Documentation - LikexFollow | Developer Hub";
-$seo_desc = "Integrate LikexFollow's powerful SMM API into your platform. Automate your social media services, fetch live balances, and place bulk orders seamlessly.";
-$seo_kws = "smm panel api, likexfollow api docs, automate smm orders, reseller api smm, developer api likexfollow";
-
-if (isset($db)) {
-    try {
-        $seo_stmt = $db->prepare("SELECT meta_title, meta_description, meta_keywords FROM site_seo WHERE page_name = ? OR page_url = ? LIMIT 1");
-        $seo_stmt->execute([$current_public_page, $current_url]);
-        $seo_data = $seo_stmt->fetch(PDO::FETCH_ASSOC);
-        
-        if ($seo_data) {
-            if (!empty($seo_data['meta_title'])) $seo_title = $seo_data['meta_title'];
-            if (!empty($seo_data['meta_description'])) $seo_desc = $seo_data['meta_description'];
-            if (!empty($seo_data['meta_keywords'])) $seo_kws = $seo_data['meta_keywords'];
-        }
-        
-        // Traffic Logger
-    } catch (PDOException $e) {}
-}
-// --- 🚀 Page metadata ENDS ---
-
+require_once __DIR__.'/includes/meta.php';
 // Check if user is logged in to show their actual API Key
 $user_id = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
 $user_api_key = "YOUR_API_KEY_HERE";
@@ -53,49 +24,8 @@ if ($user_id > 0) {
 }
 
 $api_url = rtrim(SITE_URL, '/') . '/api_v2.php';
-
-// 🔥 EXPERT DEVELOPER BYPASS GATEWAY FOR PUBLIC ACCESS 🔥
-// Temporarily spoofing script name to fool the user/_header.php auth guard
-$orig_php_self = $_SERVER['PHP_SELF'];
-$orig_script_name = $_SERVER['SCRIPT_NAME'];
-$_SERVER['PHP_SELF'] = '/products.php';
-$_SERVER['SCRIPT_NAME'] = '/products.php';
-
-ob_start();
-include 'user/_header.php'; 
-$header_html = ob_get_clean();
-
-// Restoring original system routes immediately after header inclusion
-$_SERVER['PHP_SELF'] = $orig_php_self;
-$_SERVER['SCRIPT_NAME'] = $orig_script_name;
-
-// Force Meta Replacements
-$header_html = preg_replace('/<title>(.*?)<\/title>/', "<title>$seo_title</title>", $header_html);
-$meta_tags = '<meta name="description" content="'.$seo_desc.'">' . "\n" . 
-             '<meta name="keywords" content="'.$seo_kws.'">' . "\n" . 
-             '<meta property="og:title" content="'.$seo_title.'">' . "\n" . 
-             '<meta property="og:description" content="'.$seo_desc.'">';
-$header_html = str_replace('</head>', $meta_tags . "\n</head>", $header_html);
-
-echo $header_html;
+lfStart($db);
 ?>
-
-<script>
-    document.addEventListener("DOMContentLoaded", function() {
-        let metaDesc = document.querySelector('meta[name="description"]');
-        if(!metaDesc) {
-            let meta = document.createElement('meta');
-            meta.name = "description"; meta.content = "<?= addslashes($seo_desc) ?>";
-            document.head.appendChild(meta);
-        }
-        let metaKws = document.querySelector('meta[name="keywords"]');
-        if(!metaKws) {
-            let meta = document.createElement('meta');
-            meta.name = "keywords"; meta.content = "<?= addslashes($seo_kws) ?>";
-            document.head.appendChild(meta);
-        }
-    });
-</script>
 
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -258,7 +188,7 @@ echo $header_html;
         <div class="hero-content">
             <span class="hero-tag">Developer Hub</span>
             <h1 class="hero-title">Developer <span class="text-gradient-purple">API Docs</span></h1>
-            <p class="hero-desc">Integrate LikexFollow's automated services directly into your own panel or application. Use our powerful REST API for seamless order processing.</p>
+            <p class="hero-desc">Integrate <?=lfE(lfBrand()['site_name'])?>'s automated services directly into your own panel or application. Use our powerful REST API for seamless order processing.</p>
             
             <div class="api-key-box" onclick="copyApiKey('<?= htmlspecialchars($user_api_key) ?>')" id="apiKeyBox">
                 <i class="fas fa-key"></i>
@@ -290,7 +220,7 @@ echo $header_html;
                 <p>Retrieve the full list of active SMM services, their IDs, live rates, and limits to display on your panel automatically.</p>
                 
                 <div class="endpoint-badge">
-                    <span class="endpoint-method">POST</span> <?= $api_url ?>
+                    <span class="endpoint-method">POST</span> <?=lfE($api_url)?>
                 </div>
 
                 <div class="api-table-wrapper custom-scrollbar">
@@ -336,7 +266,7 @@ echo $header_html;
                 <p>Place a new order for a specific service ID automatically from your website directly to our servers.</p>
                 
                 <div class="endpoint-badge">
-                    <span class="endpoint-method">POST</span> <?= $api_url ?>
+                    <span class="endpoint-method">POST</span> <?=lfE($api_url)?>
                 </div>
 
                 <div class="api-table-wrapper custom-scrollbar">
@@ -391,7 +321,7 @@ echo $header_html;
                 <p>Check the live status (Pending, Processing, Completed, Canceled) of a specific order ID.</p>
                 
                 <div class="endpoint-badge">
-                    <span class="endpoint-method">POST</span> <?= $api_url ?>
+                    <span class="endpoint-method">POST</span> <?=lfE($api_url)?>
                 </div>
 
                 <div class="api-table-wrapper custom-scrollbar">
@@ -434,10 +364,10 @@ echo $header_html;
 
             <div id="user-balance" class="api-section reveal">
                 <h2><i class="fas fa-wallet text-purple-500"></i> 4. User Balance</h2>
-                <p>Fetch your current LikexFollow dashboard balance before placing automated bulk orders.</p>
+                <p>Fetch your current <?=lfE(lfBrand()['site_name'])?> dashboard balance before placing automated bulk orders.</p>
                 
                 <div class="endpoint-badge">
-                    <span class="endpoint-method">POST</span> <?= $api_url ?>
+                    <span class="endpoint-method">POST</span> <?=lfE($api_url)?>
                 </div>
 
                 <div class="api-table-wrapper custom-scrollbar">
@@ -577,11 +507,4 @@ echo $header_html;
     }
 </script>
 
-<?php 
-// Standard Public Footer Included
-if(file_exists('user/_footer.php')) {
-    include 'user/_footer.php'; 
-} else {
-    echo "</body></html>";
-}
-?>
+<?php lfFinish(); ?>

@@ -213,7 +213,7 @@ if ($show_form && $_SERVER['REQUEST_METHOD'] == 'POST') {
         .alert-success { background: #ecfdf5; color: #047857; border: 1px solid #6ee7b7; }
 
     </style>
-</head>
+<?php  if(defined('SITE_URL')) lfDesignHead('auth'); ?></head>
 <body>
 
     <div class="bg-orb orb-1"></div>

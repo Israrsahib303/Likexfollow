@@ -3,7 +3,7 @@ session_start();
 require_once '../includes/db.php';
 
 if (!isset($_SESSION['user_id'])) {
-    header("Location: login.php");
+    header("Location: ../login.php");
     exit;
 }
 
@@ -8112,7 +8112,7 @@ try {
         }
 
     </style>
-</head>
+<?php require_once __DIR__.'/../includes/brand.php'; if (isset($db)) $GLOBALS['settings']=$db->query('SELECT setting_key,setting_value FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR); if(defined('SITE_URL')) lfDesignHead('customer'); ?></head>
 
 <body>
 

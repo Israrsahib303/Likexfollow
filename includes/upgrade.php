@@ -72,6 +72,7 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
         foreach ([
             "lf_deposit_refs (method VARCHAR(100), txn VARCHAR(255), payment_id INT, PRIMARY KEY(method,txn))",
             "lf_runs (job VARCHAR(60) PRIMARY KEY, started_at DATETIME, finished_at DATETIME, succeeded_at DATETIME, result VARCHAR(24), detail VARCHAR(255))",
+            "lf_inquiries (id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(90) NOT NULL, email VARCHAR(190) NOT NULL, subject VARCHAR(150) NOT NULL, message TEXT NOT NULL, state VARCHAR(18) DEFAULT 'new', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, INDEX(state,id),INDEX(email,created_at))",
             "lf_adjustments (id INT AUTO_INCREMENT PRIMARY KEY, admin_id INT, user_id INT, amount DECIMAL(12,2), created_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
             "refill_requests (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, order_id VARCHAR(255) NOT NULL, provider_id INT DEFAULT 0, api_order_id VARCHAR(255), refill_type VARCHAR(20) DEFAULT 'manual', status VARCHAR(50) DEFAULT 'Pending', api_response TEXT, date TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX(order_id,user_id))",
             "seo_blog_categories (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255) NOT NULL, slug VARCHAR(255) UNIQUE NOT NULL)",
@@ -83,7 +84,7 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
         $db->exec("INSERT IGNORE INTO seo_blog_categories(name,slug) VALUES('Updates','updates')");
         if ($fresh) {
             $stmt = $db->prepare('INSERT IGNORE INTO settings(setting_key,setting_value) VALUES (?,?)');
-            foreach (['site_name'=>'LikexFollow','currency_symbol'=>'PKR','google_login'=>'0','google_client_id'=>'','google_client_secret'=>'','security_login_alert'=>'0','security_ip_lock'=>'1'] as $k=>$v) $stmt->execute([$k,$v]);
+            foreach (['site_name'=>'Israr Liaqat','currency_symbol'=>'PKR','google_login'=>'0','google_client_id'=>'','google_client_secret'=>'','security_login_alert'=>'0','security_ip_lock'=>'1'] as $k=>$v) $stmt->execute([$k,$v]);
             if (!$db->query('SELECT COUNT(*) FROM navigation')->fetchColumn()) {
                 $stmt=$db->prepare('INSERT INTO navigation(label,link,icon,sort_order) VALUES (?,?,?,?)');
                 $i=0;

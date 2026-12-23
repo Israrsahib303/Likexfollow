@@ -26,7 +26,10 @@ function getGoogleLoginUrl() {
         return false; // Button show na karein agar disabled hai
     }
     
+    $_SESSION['google_state']=bin2hex(random_bytes(24));
+    $_SESSION['google_expires']=time()+600;
     $params = [
+        'state'=>$_SESSION['google_state'],
         'response_type' => 'code',
         'client_id' => GOOGLE_CLIENT_ID,
         'redirect_uri' => GOOGLE_REDIRECT_URL,

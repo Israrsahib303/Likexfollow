@@ -171,7 +171,7 @@ elseif (stripos($data['name'], 'PUBG') !== false) { $bg_color = "#facc15"; $icon
 
         @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
     </style>
-</head>
+<?php  if(defined('SITE_URL')) lfDesignHead('customer'); ?></head>
 <body>
 
     <div class="poster" id="card">

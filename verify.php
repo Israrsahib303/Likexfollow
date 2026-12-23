@@ -58,7 +58,7 @@ if (isset($_GET['token'])) {
         .success { color: #10b981; }
         .error { color: #ef4444; }
     </style>
-</head>
+<?php  if(defined('SITE_URL')) lfDesignHead('auth'); ?></head>
 <body>
     <div class="card">
         <?php if($success_msg): ?>

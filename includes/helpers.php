@@ -12,6 +12,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 // --- 3. DATABASE CONNECTION ---
 require_once __DIR__ . '/db.php';
+require_once __DIR__.'/brand.php';
 
 // --- 4. SECURITY: VPN CHECK (Requires DB) ---
 // Database load hone ke baad hi check karega taake 500 Error na aaye

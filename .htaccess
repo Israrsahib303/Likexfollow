@@ -18,6 +18,7 @@ RewriteCond %{HTTPS} off
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 RewriteRule ^boss/?$ boss_login.php [L,NC,QSA]
 RewriteRule ^blog/([a-zA-Z0-9-]+)$ blog_view.php?slug=$1 [L,QSA]
+RewriteRule ^robots\.txt$ robots.php [L]
 RewriteRule ^sitemap\.xml$ sitemap.php [L]
 # Legacy image paths saved in existing CMS content.
 RewriteRule ^assets/img/icons/(ai|down|smm|sub|user)\.png$ assets/img/icons/$1.jpg [L]

@@ -6,6 +6,12 @@
 // Iske baad ka koi code run nahi hoga
 // ==========================================
 
+require_once __DIR__.'/../includes/helpers.php';
+if (isLoggedIn() && isset($_SESSION['lf_intent'])) {
+    $intent=$_SESSION['lf_intent'];unset($_SESSION['lf_intent']);
+    if ($intent['until']>=time() && isset($intent['product'])) redirect('../product_details.php?id='.(int)$intent['product']);
+    if ($intent['until']>=time()) redirect('smm_order.php?'.http_build_query(['service'=>$intent['service'],'quantity'=>$intent['quantity']]));
+}
 include '_header.php';
 
 // Safe check for user_id (Taake header wali file ka masla na bane)

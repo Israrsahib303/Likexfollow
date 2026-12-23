@@ -190,7 +190,8 @@ $raw_master_menu = [
         'icon' => 'fa-palette',
         'color' => '#14b8a6', 
         'children' => [
-            ['label' => 'Theme Editor', 'link' => 'theme_editor.php', 'icon' => 'fa-code'],
+            ['label' => 'Brand & appearance', 'link' => 'theme_editor.php', 'icon' => 'fa-palette'],
+            ['label' => 'Contact inbox', 'link' => 'inbox.php', 'icon' => 'fa-envelope'],
             ['label' => 'Audio Manager', 'link' => 'manage_audio.php', 'icon' => 'fa-music'],
             ['label' => 'Tutorials', 'link' => 'tutorials.php', 'icon' => 'fa-book'],
             ['label' => 'Testimonials', 'link' => 'testimonials.php', 'icon' => 'fa-star'],
@@ -375,6 +376,7 @@ foreach ($raw_master_menu as $menu) {
     </style>
 <link rel="stylesheet" href="<?=sanitize(SITE_URL)?>/assets/css/lf.css?v=1">
     <script defer src="<?=sanitize(SITE_URL)?>/assets/js/lf.js?v=1"></script>
+<?php lfDesignHead('admin'); ?>
 </head>
 <body class="lf-admin">
 
@@ -382,10 +384,8 @@ foreach ($raw_master_menu as $menu) {
 
     <div class="lf-admin-shade"></div><div class="sidebar" id="lf-sidebar">
         <div class="sidebar-brand">
-            <div style="width:38px; height:38px; background:var(--primary-color); border-radius:10px; display:flex; align-items:center; justify-content:center; color:white; font-size:1.2rem; box-shadow: 0 4px 10px rgba(79,70,229,0.3);">
-                <i class="fas fa-bolt"></i>
-            </div>
-            <span>Israr Admin Panel</span>
+            <a href="<?=lfE(lfBase())?>" aria-label="Open website"><?=lfLogo()?></a>
+            <?=lfModeButton()?>
         </div>
 
         <ul class="nav-links">

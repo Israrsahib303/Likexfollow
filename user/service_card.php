@@ -496,7 +496,7 @@ if(stripos($clean_name, 'Telegram')!==false) $default_color='#0088cc';
         .tmpl-30 .price-val { color: #00aabb; }
 
     </style>
-</head>
+<?php  if(defined('SITE_URL')) lfDesignHead('customer'); ?></head>
 <body>
 
     <div class="editor-panel">

@@ -1,7 +1,5 @@
 User-agent: *
 Allow: /
-Allow: /assets/img/favicon.png
 Disallow: /panel/
+Disallow: /user/
 Disallow: /includes/
-
-Sitemap: https://israrliaqat.com/sitemap.xml

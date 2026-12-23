@@ -3,18 +3,9 @@ include '_smm_header.php';
 $user_id = (int)$_SESSION['user_id'];
 
 // --- 1. CURRENCY & SETTINGS ---
-$curr_code = $_COOKIE['site_currency'] ?? 'PKR';
-$curr_rate = 1;
-$curr_sym = 'Rs';
-
-if ($curr_code != 'PKR') {
-    $curr_rate = getCurrencyRate($curr_code);
-    $symbols = ['PKR'=>'Rs','USD'=>'$','INR'=>'₹','EUR'=>'€','GBP'=>'£','SAR'=>'﷼','AED'=>'د.إ'];
-    $curr_symbol = $symbols[$curr_code] ?? $curr_code;
-} else {
-    $curr_symbol = 'Rs';
-}
-
+$curr_code = isset(getCurrencyList()[$_COOKIE['site_currency']??'PKR'])?($_COOKIE['site_currency']??'PKR'):'PKR';
+$curr_rate = getSelectedCurrency()['rate'];
+$curr_symbol = getSelectedCurrency()['symbol'];
 $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
 $site_name = $GLOBALS['settings']['site_name'] ?? 'LikexFollow.com';
 
@@ -145,7 +136,7 @@ try {
                 'type'    => $s['service_type'] ?? 'Default',
                 'name'    => sanitize($s['name']),
                 'cat'     => sanitize($full_cat),
-                'desc'    => nl2br($s['description'] ?? 'No details.'),
+                'desc'    => nl2br(lfE($s['description'] ?? 'No details.')),
                 'is_comment' => $is_comment,
                 'app'     => $app_name
             ];
@@ -168,8 +159,8 @@ try {
 
     <script>
         window.currConfig = { code: "<?=$curr_code?>", rate: <?=$curr_rate?>, sym: "<?=$curr_symbol?>" };
-        window.svcData = <?= json_encode($services_json) ?>;
-        window.appsData = <?= json_encode($grouped_apps) ?>;
+        window.svcData = <?= json_encode($services_json,JSON_HEX_TAG|JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+        window.appsData = <?= json_encode($grouped_apps,JSON_HEX_TAG|JSON_INVALID_UTF8_SUBSTITUTE) ?>;
         window.mainIcons = <?= json_encode($main_app_icons) ?>;
         window.filterRules = <?= json_encode($filter_rules) ?>; 
     </script>
@@ -532,8 +523,8 @@ try {
     </div>
 
     <div class="lavish-footer">
-        <span class="footer-brand"><i class="fas fa-crown" style="color: #fbbf24;"></i> LikexFollow.com</span>
-        <span class="footer-text">The World's #1 Premium SMM Panel</span>
+        <span class="footer-brand"><?=lfE(lfBrand()['site_name'])?></span>
+        <span class="footer-text"><a href="../services.php">Browse the full catalog</a></span>
     </div>
 
 </div>
@@ -1001,6 +992,15 @@ function updatePrice(qty) {
     document.getElementById('m-total').innerText = window.currConfig.sym + ' ' + p.toFixed(2);
 }
 
+document.addEventListener('DOMContentLoaded',()=>{
+    const params=new URLSearchParams(location.search),id=Number(params.get('service'));
+    if(!Number.isInteger(id)||!window.svcData[id])return;
+    openModal(id);
+    const qty=Number(params.get('quantity')), input=document.getElementById('m-qty');
+    if(!currSvc.is_comment && currSvc.type!=='Package' && Number.isInteger(qty) && qty>=currSvc.min && qty<=currSvc.max){
+        input.value=qty;updatePrice(qty);
+    }
+});
 function submitOrder() { document.getElementById('order-form').requestSubmit(); }
 
 // Order form link paste button

@@ -37,7 +37,7 @@ include '_header.php';
 $overview=lfOverview($db);
 ?>
 <section class="lf-overview">
-    <header class="intro"><small>ISRAR LIAQAT &nbsp; / &nbsp; ADMINISTRATION</small>
+    <header class="intro"><small><?=lfE(lfBrand()['site_name'])?> &nbsp; / &nbsp; ADMINISTRATION</small>
         <h1>Panel overview</h1><p id="lf-updated" role="status">Updated <?= $overview['time'] ?> · Refreshes every 30 seconds</p>
     </header>
     <div class="tiles" id="lf-tiles">

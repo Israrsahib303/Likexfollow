@@ -1,5 +1,12 @@
 <?php
-include '_header.php';
+require_once __DIR__.'/../includes/helpers.php';
+require_once __DIR__.'/../includes/iron_core.php';
+requireAdmin();
+activateIronCore();
+if (!hasPermission('access_settings')) { http_response_code(403); exit; }
+if ($_SERVER['REQUEST_METHOD']==='POST' && !verifyCsrfToken((string)($_POST['csrf_token']??''))) {
+    http_response_code(422); exit('Refresh settings and try again.');
+}
 
 $error = '';
 $success = '';
@@ -8,46 +15,8 @@ $notice = $_GET['notice'] ?? '';
 // --- UPDATE SETTINGS LOGIC ---
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_settings'])) {
     
-    global $settings; 
-    $upload_dir = __DIR__ . '/../assets/img/';
-    $current_logo = $settings['site_logo'] ?? 'logo.png'; 
-    $current_favicon = $settings['site_favicon'] ?? 'favicon.png';
-
-    // 1. LOGO UPLOAD
-    if (isset($_FILES['site_logo']) && $_FILES['site_logo']['error'] == 0) {
-        $file = $_FILES['site_logo'];
-        $allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
-        $f_type = mime_content_type($file['tmp_name']);
-        if (in_array($f_type, $allowed) && $file['size'] <= 2*1024*1024) {
-            $ext = pathinfo($file['name'], PATHINFO_EXTENSION);
-            $new_logo_name = 'logo.' . $ext; 
-            if (move_uploaded_file($file['tmp_name'], $upload_dir . $new_logo_name)) {
-                $current_logo = $new_logo_name; 
-            }
-        } else { $error = 'Invalid Logo (Max 2MB, PNG/JPG only).'; }
-    }
-
-    // 2. FAVICON UPLOAD
-    if (isset($_FILES['site_favicon']) && $_FILES['site_favicon']['error'] == 0) {
-        $file = $_FILES['site_favicon'];
-        $allowed = ['image/png', 'image/x-icon', 'image/svg+xml'];
-        $f_type = mime_content_type($file['tmp_name']);
-        if (in_array($f_type, $allowed) && $file['size'] <= 1*1024*1024) {
-            $ext = pathinfo($file['name'], PATHINFO_EXTENSION);
-            $new_fav_name = 'favicon.' . $ext; 
-            if (move_uploaded_file($file['tmp_name'], $upload_dir . $new_fav_name)) {
-                $current_favicon = $new_fav_name;
-            }
-        } else { $error = 'Invalid Favicon (PNG/ICO, Max 1MB).'; }
-    }
-    
     if (empty($error)) { 
         $data = [
-            // GENERAL
-            'site_name' => sanitize($_POST['site_name'] ?? ''),
-            'site_logo' => $current_logo,
-            'site_favicon' => $current_favicon,
-            'whatsapp_number' => sanitize($_POST['whatsapp_number'] ?? ''),
 
             // FINANCE
             'currency_symbol' => sanitize($_POST['currency_symbol'] ?? ''),
@@ -55,43 +24,35 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_settings'])) {
             'daily_spin_enabled' => isset($_POST['daily_spin_enabled']) ? '1' : '0',
             'daily_spin_cooldown_hours' => (int)($_POST['daily_spin_cooldown_hours'] ?? 24),
             
-            // PWA
-            'pwa_name' => sanitize($_POST['pwa_name'] ?? ''),
-            'pwa_short_name' => sanitize($_POST['pwa_short_name'] ?? ''),
-
             // AI TOOLS (UPDATED)
             'ai_tools_enabled' => isset($_POST['ai_tools_enabled']) ? '1' : '0',
-            'gemini_api_key' => sanitize($_POST['gemini_api_key'] ?? ''),
+            'gemini_api_key' => (string)($_POST['gemini_api_key'] ?? ''),
             'jarvis_personality' => sanitize($_POST['jarvis_personality'] ?? ''),
-
-            // THEME COLORS (Fix: Added ?? '' to prevent undefined index)
-            'theme_primary' => sanitize($_POST['theme_primary'] ?? '#4f46e5'), 
-            'theme_hover' => sanitize($_POST['theme_hover'] ?? '#4338ca'),
-            'bg_color' => sanitize($_POST['bg_color'] ?? '#f3f4f6'),
-            'card_color' => sanitize($_POST['card_color'] ?? '#ffffff'),
-            'text_color' => sanitize($_POST['text_color'] ?? '#1f2937'),
-            'text_muted_color' => sanitize($_POST['text_muted_color'] ?? '#6b7280'),
 
             // EMAIL / SMTP (Fix: Added ?? '' to prevent undefined index)
             'smtp_host' => sanitize($_POST['smtp_host'] ?? ''),
             'smtp_port' => sanitize($_POST['smtp_port'] ?? ''),
             'smtp_user' => sanitize($_POST['smtp_user'] ?? ''),
-            'smtp_pass' => sanitize($_POST['smtp_pass'] ?? ''),
+            'smtp_pass' => (string)($_POST['smtp_pass'] ?? ''),
             'smtp_secure' => sanitize($_POST['smtp_secure'] ?? ''),
             'smtp_from_email' => sanitize($_POST['smtp_from_email'] ?? ''),
             'smtp_from_name' => sanitize($_POST['smtp_from_name'] ?? '')
         ];
         
         try {
-            $stmt = $db->prepare("REPLACE INTO settings (setting_key, setting_value) VALUES (?, ?)");
-            foreach ($data as $key => $val) {
-                $stmt->execute([$key, $val]);
-                $GLOBALS['settings'][$key] = $val;
-            }
-            $success = 'Settings updated successfully!';
-        } catch (PDOException $e) { $error = 'DB Error: ' . $e->getMessage(); }
+            lfAtomic($db,function() use ($data,$db) {
+                $stmt=$db->prepare("INSERT INTO settings (setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");
+                foreach ($data as $k=>$v) {
+                    if ($v==='' && in_array($k,['smtp_pass','gemini_api_key'],true)) continue;
+                    $stmt->execute([$k,$v]);
+                }
+            });
+            header('Location: settings.php?notice=saved',true,303);
+            exit;
+        } catch (Throwable $e) { $error='Could not save settings.'; }
     }
 }
+if ($notice==='saved') $success='Settings saved.';
 
 // --- CHANGE PASSWORD LOGIC ---
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_password'])) {
@@ -114,6 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_password'])) {
         } else { $error = 'New passwords do not match.'; }
     } else { $error = 'Incorrect current password.'; }
 }
+include '_header.php';
 ?>
 
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -208,33 +170,19 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_password'])) {
     <div class="tabs">
         <button class="tab-btn active" onclick="openTab('general')">🏠 General</button>
         <button class="tab-btn" onclick="openTab('aitools')">🤖 AI Tools</button>
-        <button class="tab-btn" onclick="openTab('pwa')">📱 App & Theme</button>
         <button class="tab-btn" onclick="openTab('finance')">💰 Finance</button>
         <button class="tab-btn" onclick="openTab('email')">📧 Email (SMTP)</button>
         <button class="tab-btn" onclick="openTab('security')">🔒 Security</button>
     </div>
 
-    <form method="POST" enctype="multipart/form-data">
+    <form method="POST" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
         <input type="hidden" name="update_settings" value="1">
 
         <div id="general" class="s-card active">
-            <div class="form-group">
-                <label class="form-label">Website Name</label>
-                <input type="text" name="site_name" class="form-control" value="<?= sanitize($GLOBALS['settings']['site_name'] ?? 'SubHub') ?>" required>
-            </div>
-            <div class="form-grid">
-                <div class="form-group">
-                    <label class="form-label">WhatsApp Number</label>
-                    <input type="text" name="whatsapp_number" class="form-control" value="<?= sanitize($GLOBALS['settings']['whatsapp_number'] ?? '') ?>" placeholder="+92300...">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Site Logo</label>
-                    <input type="file" name="site_logo" class="form-control">
-                    <?php if(!empty($GLOBALS['settings']['site_logo'])): ?>
-                        <img src="../assets/img/<?= sanitize($GLOBALS['settings']['site_logo']) ?>" class="preview-img">
-                    <?php endif; ?>
-                </div>
-            </div>
+            <h2><?=lfLogo()?></h2>
+            <p>Update the site name, logo, contact details, homepage, app icon and colors from a single place.</p>
+            <a class="il-action" href="theme_editor.php">Brand &amp; appearance</a>
+            <a class="il-light" href="site_seo.php">Page metadata</a>
         </div>
 
         <div id="aitools" class="s-card">
@@ -258,7 +206,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_password'])) {
 
             <div class="form-group">
                 <label class="form-label">Groq API Key</label>
-                <input type="text" name="gemini_api_key" class="form-control" placeholder="gsk_..." value="<?= sanitize($GLOBALS['settings']['gemini_api_key'] ?? '') ?>">
+                <input type="password" name="gemini_api_key" class="form-control" autocomplete="new-password" placeholder="Leave blank to keep current" value="">
                 <small style="color:#666; display:block; margin-top:5px;">Get your API key from <a href="https://console.groq.com/keys" target="_blank" style="color:var(--primary); font-weight:600;">Groq Console</a>.</small>
             </div>
             
@@ -269,37 +217,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_password'])) {
             </div>
         </div>
 
-        <div id="pwa" class="s-card">
-            <h4 style="margin-top:0; color:var(--primary);">📱 PWA (App) Settings</h4>
-            <div class="form-grid">
-                <div class="form-group">
-                    <label class="form-label">App Name (Long)</label>
-                    <input type="text" name="pwa_name" class="form-control" value="<?= sanitize($GLOBALS['settings']['pwa_name'] ?? 'SubHub') ?>" placeholder="SubHub - SMM Panel">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Short Name (Home Screen)</label>
-                    <input type="text" name="pwa_short_name" class="form-control" value="<?= sanitize($GLOBALS['settings']['pwa_short_name'] ?? 'SubHub') ?>" placeholder="SubHub">
-                </div>
-            </div>
-            <div class="form-group">
-                <label class="form-label">Favicon / App Icon (512x512 PNG)</label>
-                <input type="file" name="site_favicon" class="form-control">
-                <img src="../assets/img/<?= sanitize($GLOBALS['settings']['site_favicon'] ?? 'favicon.png') ?>" class="preview-img">
-                <small style="color:#666; display:block; margin-top:5px;">Also used for Browser Tab & Google Search.</small>
-            </div>
-
-            <hr style="border-color:#eee; margin:25px 0;">
-            
-            <h4 style="margin-top:0; color:var(--primary);">🎨 Theme Colors</h4>
-            <div class="form-grid">
-                <div class="form-group"><label class="form-label">Primary Color</label><input type="color" name="theme_primary" class="form-control color-input" value="<?= sanitize($GLOBALS['settings']['theme_primary'] ?? '#4f46e5') ?>"></div>
-                <div class="form-group"><label class="form-label">Hover Color</label><input type="color" name="theme_hover" class="form-control color-input" value="<?= sanitize($GLOBALS['settings']['theme_hover'] ?? '#4338ca') ?>"></div>
-                <div class="form-group"><label class="form-label">Background</label><input type="color" name="bg_color" class="form-control color-input" value="<?= sanitize($GLOBALS['settings']['bg_color'] ?? '#f3f4f6') ?>"></div>
-                <div class="form-group"><label class="form-label">Card Color</label><input type="color" name="card_color" class="form-control color-input" value="<?= sanitize($GLOBALS['settings']['card_color'] ?? '#ffffff') ?>"></div>
-                <div class="form-group"><label class="form-label">Text Color</label><input type="color" name="text_color" class="form-control color-input" value="<?= sanitize($GLOBALS['settings']['text_color'] ?? '#1f2937') ?>"></div>
-                <div class="form-group"><label class="form-label">Muted Text</label><input type="color" name="text_muted_color" class="form-control color-input" value="<?= sanitize($GLOBALS['settings']['text_muted_color'] ?? '#6b7280') ?>"></div>
-            </div>
-        </div>
 
         <div id="finance" class="s-card">
             <div class="form-grid">
@@ -355,7 +272,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_password'])) {
                 </div>
                 <div class="form-group">
                     <label class="form-label">Password</label>
-                    <input type="password" name="smtp_pass" class="form-control" value="<?= sanitize($GLOBALS['settings']['smtp_pass'] ?? '') ?>">
+                    <input type="password" name="smtp_pass" class="form-control" autocomplete="new-password" placeholder="Leave blank to keep current" value="">
                 </div>
             </div>
             <div class="form-grid">
@@ -382,7 +299,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_password'])) {
 
     <div id="security" class="s-card" style="margin-top:20px;">
         <h4 style="margin-top:0; color:#ef4444;">Change Admin Password</h4>
-        <form method="POST">
+        <form method="POST"><input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
             <input type="hidden" name="change_password" value="1">
             <div class="form-group">
                 <label class="form-label">Current Password</label>

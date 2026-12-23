@@ -136,7 +136,7 @@ $wa_link = "https://wa.me/{$admin_wa}?text=$wa_msg";
     @keyframes stroke { 100% { stroke-dashoffset: 0; } }
     @keyframes slideUp { from { opacity: 0; transform: translateY(50px); } to { opacity: 1; transform: translateY(0); } }
     </style>
-</head>
+<?php  if(defined('SITE_URL')) lfDesignHead('customer'); ?></head>
 <body>
 
     <div class="success-icon-box">

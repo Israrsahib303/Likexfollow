@@ -11,36 +11,16 @@ if (file_exists(__DIR__ . '/includes/google_config.php')) {
     require_once __DIR__ . '/includes/google_config.php';
 }
 
-// --- 🚀 Page metadata STARTS ---
-global $db;
-$current_public_page = basename($_SERVER['PHP_SELF']);
-$current_url = (isset($_SERVER['HTTPS']) ? "https" : "http") . "://$_SERVER[HTTP_HOST]$_SERVER[REQUEST_URI]";
-$user_ip = $_SERVER['REMOTE_ADDR'] ?? 'Unknown';
-$user_agent = $_SERVER['HTTP_USER_AGENT'] ?? 'Unknown';
-
-// Default SEO Fallbacks for Login Page
-$seo_title = "Log In - " . ($GLOBALS['settings']['site_name'] ?? 'LikexFollow');
-$seo_desc = "Login to your LikexFollow account to manage your premium SMM services, digital assets, and track your orders seamlessly.";
-$seo_kws = "login likexfollow, sign in smm panel, likexfollow dashboard login, access likexfollow account";
-
-if (isset($db)) {
-    try {
-        $seo_stmt = $db->prepare("SELECT meta_title, meta_description, meta_keywords FROM site_seo WHERE page_name = ? OR page_url = ? LIMIT 1");
-        $seo_stmt->execute([$current_public_page, $current_url]);
-        $seo_data = $seo_stmt->fetch(PDO::FETCH_ASSOC);
-        
-        if ($seo_data) {
-            if (!empty($seo_data['meta_title'])) $seo_title = $seo_data['meta_title'];
-            if (!empty($seo_data['meta_description'])) $seo_desc = $seo_data['meta_description'];
-            if (!empty($seo_data['meta_keywords'])) $seo_kws = $seo_data['meta_keywords'];
-        }
-        
-    } catch (PDOException $e) {}
+require_once __DIR__.'/includes/meta.php';
+if (isset($_GET['product']) && (int)$_GET['product']>0) {
+    $_SESSION['lf_intent']=['product'=>(int)$_GET['product'],'until'=>time()+900];
 }
-// --- 🚀 Page metadata ENDS ---
+if (isset($_GET['service']) && (int)$_GET['service']>0) {
+    $_SESSION['lf_intent']=['service'=>(int)$_GET['service'],'quantity'=>max(0,(int)($_GET['quantity']??0)),'until'=>time()+900];
+}
 
 // Variables initialization
-$error = '';
+$error = ($_GET['error']??'')==='google_failed'?'Google sign-in could not be completed. Try again.':'';
 $ban_reason = ''; 
 $ban_contact = 0; 
 $ip_address = $_SERVER['REMOTE_ADDR'];
@@ -97,6 +77,7 @@ if (empty($ban_reason) && !isLoggedIn() && isset($_COOKIE['remember_me'])) {
                      setcookie('remember_me', '', time() - 3600, '/'); 
                 }
                 else {
+                    session_regenerate_id(true);
                     $_SESSION['user_id'] = $user['id'];
                     $_SESSION['email'] = $user['email'];
                     $_SESSION['is_admin'] = 0; 
@@ -157,7 +138,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                         
                     } else {
                         // User Login Success
-                        $_SESSION['user_id'] = $user['id'];
+                        session_regenerate_id(true);
+                    $_SESSION['user_id'] = $user['id'];
                         $_SESSION['email'] = $user['email'];
                         $_SESSION['is_admin'] = 0; 
                         clearLoginAttempts($db, $ip_address);
@@ -188,23 +170,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
-    <?php 
-    if (file_exists(__DIR__ . '/includes/meta.php')) {
-        require_once __DIR__ . '/includes/meta.php'; 
-        echo $beast_seo_injection; 
-    } else {
-    ?>
-        <title><?= htmlspecialchars($seo_title) ?></title>
-        <meta name="description" content="<?= htmlspecialchars($seo_desc) ?>">
-        <meta name="keywords" content="<?= htmlspecialchars($seo_kws) ?>">
-        <meta property="og:title" content="<?= htmlspecialchars($seo_title) ?>">
-        <meta property="og:description" content="<?= htmlspecialchars($seo_desc) ?>">
-        <meta property="og:url" content="<?= htmlspecialchars($current_url) ?>">
-    <?php } ?>
-    <link rel="shortcut icon" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
-<link rel="icon" type="image/png" sizes="32x32" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
-<link rel="icon" type="image/png" sizes="192x192" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
-<link rel="apple-touch-icon" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
+    <?=lfMeta($db,basename(__FILE__))?>
+
+
+
+
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
@@ -393,20 +363,16 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     </style>
 <link rel="stylesheet" href="<?=sanitize(SITE_URL)?>/assets/css/lf.css?v=1">
     <script defer src="<?=sanitize(SITE_URL)?>/assets/js/lf.js?v=1"></script>
-</head>
+<?php  if(defined('SITE_URL')) lfDesignHead('auth'); ?></head>
 <body>
 
     <div class="login-card">
         
         <div class="header">
-            <?php if (!empty($GLOBALS['settings']['site_logo'])): ?>
-                <img src="assets/img/<?php echo sanitize($GLOBALS['settings']['site_logo']); ?>" alt="LikexFollow" class="logo">
-            <?php else: ?>
-                <h2 class="brand-title"><?php echo $GLOBALS['settings']['site_name'] ?? 'LikexFollow'; ?></h2>
-            <?php endif; ?>
+            <a href="./" class="il-auth-brand"><?=lfLogo()?></a>
             <p class="welcome-text">
                 <?php 
-                $welcome_txt = "Welcome back! Please login to continue.";
+                $welcome_txt = "Sign in to manage your orders.";
                 echo function_exists('auto_spider_link') ? auto_spider_link($welcome_txt, $db) : $welcome_txt;
                 ?>
             </p>
@@ -439,12 +405,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 <a href="forgot_password.php" class="forgot-link">Forgot Password?</a>
             </div>
 
-            <button type="submit" class="btn-primary" data-tooltip="Click to access your dashboard">LOGIN NOW</button>
+            <button type="submit" class="btn-primary" data-tooltip="Click to access your dashboard">Sign in</button>
         </form>
 
         <?php if (function_exists('getGoogleLoginUrl') && $gUrl = getGoogleLoginUrl()): ?>
             <div class="divider"><span>OR CONTINUE WITH</span></div>
-            <a href="<?= $gUrl ?>" class="btn-google" data-tooltip="Fast login via Google account">
+            <a href="<?=lfE($gUrl)?>" class="btn-google" data-tooltip="Fast login via Google account">
                 <img src="https://www.svgrepo.com/show/475656/google-color.svg" width="18"> Google
             </a>
         <?php endif; ?>

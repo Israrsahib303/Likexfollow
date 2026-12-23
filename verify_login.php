@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         .btn-verify { width: 100%; padding: 14px; background: var(--primary-grad); color: white; border: none; border-radius: 12px; font-weight: 700; cursor: pointer; font-size: 1rem; }
         .error-msg { color: #ef4444; background: #fef2f2; padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #fee2e2; }
     </style>
-</head>
+<?php  if(defined('SITE_URL')) lfDesignHead('auth'); ?></head>
 <body>
     <div class="otp-card">
         <div class="icon-box">🛡️</div>

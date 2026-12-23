@@ -74,17 +74,9 @@ if (!isset($curr_list[$curr_code])) $curr_code = 'PKR';
 $curr_data = $curr_list[$curr_code];
 $curr_flag = $curr_data['flag'];
 
-// --- 🤖 SEO LOADER ---
-$stmt = $db->prepare("SELECT * FROM site_seo WHERE page_name = ?");
-$stmt->execute([$current_page]);
-$seo = $stmt->fetch();
+$meta_title=lfBrand()['site_name'].' · Orders';
+$meta_desc='';
 
-$meta_title = !empty($seo['meta_title']) ? $seo['meta_title'] : ($GLOBALS['settings']['seo_title'] ?? $site_name);
-$meta_desc = !empty($seo['meta_description']) ? $seo['meta_description'] : ($GLOBALS['settings']['seo_desc'] ?? '');
-
-// ==========================================
-// 🚀 DYNAMIC MENU FETCH (WITH SMART FILTER)
-// ==========================================
 function isActive($link, $current) {
     if ($link == '#' || empty($link)) return '';
     return (strpos($link, $current) !== false) ? 'active' : '';
@@ -106,7 +98,6 @@ $menu_items=lfMenu($db,$is_public_page??false);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($meta_title) ?></title>
     
-    <link rel="shortcut icon" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
     <link rel="stylesheet" href="../assets/css/smm_style.css?v=4.0">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -265,6 +256,7 @@ $menu_items=lfMenu($db,$is_public_page??false);
     </style>
 <link rel="stylesheet" href="<?=sanitize(SITE_URL)?>/assets/css/lf.css?v=1">
     <script defer src="<?=sanitize(SITE_URL)?>/assets/js/lf.js?v=1"></script>
+<?php lfDesignHead('customer'); ?>
 </head>
 <body class="smm-app-theme">
 
@@ -288,13 +280,7 @@ $menu_items=lfMenu($db,$is_public_page??false);
     <div class="purple-spin-bg"></div>
     
     <div class="nav-inner">
-        <a href="index.php" class="logo-area">
-            <?php if (!empty($GLOBALS['settings']['site_logo'])): ?>
-                <img src="../assets/img/<?php echo sanitize($GLOBALS['settings']['site_logo']); ?>" alt="Logo">
-            <?php else: ?>
-                <div class="logo-text">⚡ <?php echo sanitize($GLOBALS['settings']['site_name'] ?? 'SUBHUB'); ?></div>
-            <?php endif; ?>
-        </a>
+        <a href="<?=lfE(lfBase('user/index.php'))?>" class="logo-area"><?=lfLogo()?></a>
 
         <div class="desk-menu">
             <?php foreach($menu_items as $item): ?>
@@ -311,7 +297,7 @@ $menu_items=lfMenu($db,$is_public_page??false);
                         </a>
                         <div class="pill-divider"></div>
                         <button class="pill-trigger" onclick="toggleDesktopDrop('drop-<?= $item['id'] ?>', event)">
-                            <i class="fas fa-chevron-down"></i>
+                            <span aria-hidden="true">⌄</span>
                         </button>
                         <div id="drop-<?= $item['id'] ?>" class="drop-box">
                             <?php foreach($item['children'] as $child): ?>
@@ -327,12 +313,9 @@ $menu_items=lfMenu($db,$is_public_page??false);
         </div>
 
         <div class="nav-right">
-            <div class="nav-btn curr-btn" onclick="showCurrencyPopupBox()" title="Currency">
-                <span class="fs-5" style="line-height:1;"><?= $curr_flag ?></span>
-            </div>
-            <a href="profile.php" class="nav-btn icon-btn" title="Profile">
-                <i class="fas fa-user-circle" style="font-size: 1.6rem; color: #4f46e5;"></i>
-            </a>
+            <button type="button" class="nav-btn curr-btn" onclick="showCurrencyPopupBox()" title="Display currency"><?=lfE($curr_code??'PKR')?></button>
+            <?=lfModeButton()?>
+            <a href="<?=lfE(lfBase('user/profile.php'))?>" class="nav-btn icon-btn" aria-label="Profile"><?=lfIcon('user',18)?></a>
             <button type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="drawerPanel" class="hamburger" id="hamBtn">
                 <span class="bar"></span><span class="bar"></span><span class="bar"></span>
             </button>
@@ -344,7 +327,7 @@ $menu_items=lfMenu($db,$is_public_page??false);
 <div class="drawer-panel" id="drawerPanel">
     <div class="drawer-top">
         <h3 class="m-0 fw-bold">Menu</h3>
-        <button id="closeDrawer" aria-label="Close navigation" class="close-btn-styled"><i class="fas fa-times"></i></button>
+        <button id="closeDrawer" aria-label="Close navigation" class="close-btn-styled"><span aria-hidden="true">×</span></button>
     </div>
     <div class="drawer-scroll-area">
         <?php foreach($menu_items as $item): ?>
@@ -358,8 +341,8 @@ $menu_items=lfMenu($db,$is_public_page??false);
                         <a href="<?= $item['link'] ?>" class="mob-item flex-grow-1 <?= isActive($item['link'], $current_page) ?>">
                             <?= renderNavIcon($item['icon'], $item['icon_color']) ?> <?= $item['label'] ?>
                         </a>
-                        <button class="mob-arrow" onclick="toggleMobileSub('sub-<?= $item['id'] ?>', this)">
-                            <i class="fas fa-chevron-down"></i>
+                        <button aria-label="Expand submenu" class="mob-arrow" onclick="toggleMobileSub('sub-<?= $item['id'] ?>', this)">
+                            <span aria-hidden="true">⌄</span>
                         </button>
                     </div>
                     <div id="sub-<?= $item['id'] ?>" class="mob-sub">

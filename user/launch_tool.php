@@ -33,7 +33,7 @@ $secret_url = "https://gemini.google.com/share/9cc17a26ea7c";
         .loader { border: 4px solid #333; border-top: 4px solid #4f46e5; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
-</head>
+<?php require_once __DIR__.'/../includes/brand.php'; if (isset($db)) $GLOBALS['settings']=$db->query('SELECT setting_key,setting_value FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR); if(defined('SITE_URL')) lfDesignHead('customer'); ?></head>
 <body>
     <div style="text-align:center">
         <div class="loader" style="margin:0 auto 20px;"></div>

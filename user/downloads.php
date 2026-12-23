@@ -5,23 +5,16 @@ include '_header.php';
 $user_id = (int)$_SESSION['user_id']; 
 
 // --- 1. SETTINGS & LOGO SETUP ---
-$db_logo = $settings['site_logo'] ?? '';
-if (file_exists("../assets/img/logo.png")) {
-    $receipt_logo = "../assets/img/logo.png";
-} elseif (!empty($db_logo) && file_exists("../assets/img/" . $db_logo)) {
-    $receipt_logo = "../assets/img/" . $db_logo;
-} else {
-    $receipt_logo = "https://via.placeholder.com/150x50/000000/ffffff?text=STORE";
-}
-
+$receipt_logo=lfImage('site_logo');
 $wa_number = $settings['whatsapp_number'] ?? '+92 309 7856447'; 
 
 // --- 2. HANDLE PURCHASE ---
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['buy_product'])) {
+    if (!verifyCsrfToken((string)($_POST['csrf_token']??''))) exit('Please refresh the download page.');
     $p_id = (int)$_POST['product_id'];
     
     // 🔥 FIX 2: Security Patch - Hamesha DB se asli price fetch karein, Frontend (POST) par bharosa na karein!
-    $stmt_prod = $db->prepare("SELECT * FROM products WHERE id = ?");
+    $stmt_prod = $db->prepare("SELECT * FROM products WHERE id = ? AND is_active=1 AND is_digital=1");
     $stmt_prod->execute([$p_id]);
     $item = $stmt_prod->fetch();
 
@@ -508,7 +501,7 @@ body {
             <img src="../assets/img/icons/Whatsapp.png" class="pc-wa-icon">
             <span class="pc-wa-num"><?= $wa_number ?></span>
         </div>
-        <div class="pc-brand">LikexFollow.com 🚀</div>
+        <div class="pc-brand"><?=lfE(lfBrand()['site_name'])?></div>
     </div>
 </div>
 
@@ -518,7 +511,7 @@ body {
         <h3>Confirm Purchase</h3>
         <p style="color:#666; font-size:14px; margin-bottom:20px;">Buy <b id="c_name">...</b>?</p>
         <form method="POST">
-            <input type="hidden" name="buy_product" value="1">
+            <input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>"><input type="hidden" name="buy_product" value="1">
             <input type="hidden" name="product_id" id="form_pid">
             <input type="hidden" name="price" id="form_price"> <div style="display:flex; gap:10px;">
                 <button type="button" onclick="closeModals()" style="flex:1; padding:12px; border:none; background:#f5f3ff; border-radius:12px; cursor:pointer;">Cancel</button>

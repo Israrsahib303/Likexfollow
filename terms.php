@@ -3,69 +3,9 @@
 if (session_status() === PHP_SESSION_NONE) session_start();
 require_once 'includes/db.php';
 require_once 'includes/helpers.php';
-
-// --- 🚀 Page metadata STARTS ---
-global $db;
-$current_public_page = basename($_SERVER['PHP_SELF']);
-$current_url = (isset($_SERVER['HTTPS']) ? "https" : "http") . "://$_SERVER[HTTP_HOST]$_SERVER[REQUEST_URI]";
-$user_ip = $_SERVER['REMOTE_ADDR'] ?? 'Unknown';
-$user_agent = $_SERVER['HTTP_USER_AGENT'] ?? 'Unknown';
-
-// Default SEO Fallbacks (Highly Optimized)
-$seo_title = "Terms of Service - LikexFollow | Official Legal Policies";
-$seo_desc = "Read the comprehensive Terms of Service for LikexFollow. Learn about our SMM panel rules, digital store policies, refund guidelines, and secure payment terms.";
-$seo_kws = "terms of service, likexfollow policies, smm panel rules, refund policy, secure payments, digital marketing terms, buy followers safely";
-
-if (isset($db)) {
-    try {
-        $seo_stmt = $db->prepare("SELECT meta_title, meta_description, meta_keywords FROM site_seo WHERE page_name = ? OR page_url = ? LIMIT 1");
-        $seo_stmt->execute([$current_public_page, $current_url]);
-        $seo_data = $seo_stmt->fetch(PDO::FETCH_ASSOC);
-        
-        if ($seo_data) {
-            if (!empty($seo_data['meta_title'])) $seo_title = $seo_data['meta_title'];
-            if (!empty($seo_data['meta_description'])) $seo_desc = $seo_data['meta_description'];
-            if (!empty($seo_data['meta_keywords'])) $seo_kws = $seo_data['meta_keywords'];
-        }
-        
-        // Traffic Logger
-    } catch (PDOException $e) {}
-}
-// --- 🚀 Page metadata ENDS ---
-
-$user_id = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
-
-ob_start();
-include 'user/_header.php'; 
-$header_html = ob_get_clean();
-
-// Force Meta Replacements
-$header_html = preg_replace('/<title>(.*?)<\/title>/', "<title>$seo_title</title>", $header_html);
-$meta_tags = '<meta name="description" content="'.$seo_desc.'">' . "\n" . 
-             '<meta name="keywords" content="'.$seo_kws.'">' . "\n" . 
-             '<meta property="og:title" content="'.$seo_title.'">' . "\n" . 
-             '<meta property="og:description" content="'.$seo_desc.'">';
-$header_html = str_replace('</head>', $meta_tags . "\n</head>", $header_html);
-
-echo $header_html;
+require_once __DIR__.'/includes/meta.php';
+lfStart($db);
 ?>
-
-<script>
-    document.addEventListener("DOMContentLoaded", function() {
-        let metaDesc = document.querySelector('meta[name="description"]');
-        if(!metaDesc) {
-            let meta = document.createElement('meta');
-            meta.name = "description"; meta.content = "<?= addslashes($seo_desc) ?>";
-            document.head.appendChild(meta);
-        }
-        let metaKws = document.querySelector('meta[name="keywords"]');
-        if(!metaKws) {
-            let meta = document.createElement('meta');
-            meta.name = "keywords"; meta.content = "<?= addslashes($seo_kws) ?>";
-            document.head.appendChild(meta);
-        }
-    });
-</script>
 
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -210,7 +150,7 @@ echo $header_html;
         <div class="hero-content">
             <span class="hero-tag">Legal Document</span>
             <h1 class="hero-title">Terms & <span class="text-gradient-purple">Conditions</span></h1>
-            <p class="hero-desc">Welcome to LikexFollow. Please review our comprehensive legal policies, service guidelines, and user agreements carefully before utilizing our platform.</p>
+            <p class="hero-desc">Welcome to <?=lfE(lfBrand()['site_name'])?>. Please review our comprehensive legal policies, service guidelines, and user agreements carefully before utilizing our platform.</p>
             <div class="last-updated"><i class="far fa-calendar-check me-2"></i> Effective Date: May 2026</div>
         </div>
     </section>
@@ -237,9 +177,9 @@ echo $header_html;
             
             <div id="general" class="legal-section reveal">
                 <h2><i class="fas fa-file-contract"></i> 1. General Overview</h2>
-                <p>By accessing, registering, and placing an order on <strong>LikexFollow</strong>, you confirm that you have read, understood, and agreed to all the terms listed on this page. If you do not agree with any of these terms, you are prohibited from using our services.</p>
+                <p>By accessing, registering, and placing an order on <strong><?=lfE(lfBrand()['site_name'])?></strong>, you confirm that you have read, understood, and agreed to all the terms listed on this page. If you do not agree with any of these terms, you are prohibited from using our services.</p>
                 <p>We reserve the right to alter, modify, or update these terms of service at any time without prior notice. Continued use of the website following any changes constitutes your acceptance of the new terms.</p>
-                <p>You agree to use LikexFollow only for lawful purposes and in a manner that complies with the individual Terms of Service of platforms like Instagram, Facebook, TikTok, YouTube, and others.</p>
+                <p>You agree to use <?=lfE(lfBrand()['site_name'])?> only for lawful purposes and in a manner that complies with the individual Terms of Service of platforms like Instagram, Facebook, TikTok, YouTube, and others.</p>
             </div>
 
             <div id="registration" class="legal-section reveal">
@@ -249,14 +189,14 @@ echo $header_html;
                     <li>You must provide accurate, current, and complete information during the registration process.</li>
                     <li>You are solely responsible for maintaining the confidentiality of your account credentials (email and password).</li>
                     <li>You agree to notify us immediately of any unauthorized use of your account.</li>
-                    <li>LikexFollow will not be liable for any loss or damage arising from your failure to safeguard your account.</li>
+                    <li><?=lfE(lfBrand()['site_name'])?> will not be liable for any loss or damage arising from your failure to safeguard your account.</li>
                     <li>Creating multiple accounts to abuse free services or referral systems is strictly prohibited and will result in an IP ban.</li>
                 </ul>
             </div>
 
             <div id="smm-services" class="legal-section reveal">
                 <h2><i class="fas fa-chart-line"></i> 3. SMM Panel Services & Usage</h2>
-                <p>LikexFollow provides automated social media growth services. Our rates are dynamic and subject to change based on market conditions without prior notice.</p>
+                <p><?=lfE(lfBrand()['site_name'])?> provides automated social media growth services. Our rates are dynamic and subject to change based on market conditions without prior notice.</p>
                 
                 <div class="policy-card">
                     <h3>Delivery Estimations</h3>
@@ -282,9 +222,9 @@ echo $header_html;
 
             <div id="payments" class="legal-section reveal">
                 <h2><i class="fas fa-wallet"></i> 5. Payments, Deposits & Balances</h2>
-                <p>You must fund your LikexFollow account before placing orders. We offer secure gateways like JazzCash, Easypaisa, Bank Transfer, and Crypto.</p>
+                <p>You must fund your <?=lfE(lfBrand()['site_name'])?> account before placing orders. We offer secure gateways like JazzCash, Easypaisa, Bank Transfer, and Crypto.</p>
                 <div class="highlight-box">
-                    <p><i class="fas fa-exclamation-circle me-2"></i> Important: Once funds are deposited into your LikexFollow account, they cannot be withdrawn or transferred back to your bank or card. Funds must be utilized for services on the platform.</p>
+                    <p><i class="fas fa-exclamation-circle me-2"></i> Important: Once funds are deposited into your <?=lfE(lfBrand()['site_name'])?> account, they cannot be withdrawn or transferred back to your bank or card. Funds must be utilized for services on the platform.</p>
                 </div>
                 <p>Any attempt to file a fraudulent chargeback, dispute, or claim after receiving services will result in immediate termination of your account. Furthermore, we reserve the right to reverse the delivered followers/likes from your social media profiles.</p>
             </div>
@@ -294,7 +234,7 @@ echo $header_html;
                 <p>We believe in a transparent ecosystem. Our refund rules are strict but fair:</p>
                 <ul>
                     <li>Orders once placed cannot be canceled or modified manually by the user.</li>
-                    <li>If an order cannot be delivered due to an internal server issue or API failure, the exact order amount will be refunded directly to your LikexFollow dashboard balance.</li>
+                    <li>If an order cannot be delivered due to an internal server issue or API failure, the exact order amount will be refunded directly to your <?=lfE(lfBrand()['site_name'])?> dashboard balance.</li>
                     <li>Misplaced orders (e.g., putting a YouTube link in an Instagram service) will not qualify for a refund. The system will attempt to process it and mark it as completed.</li>
                     <li>Partial deliveries will be partially refunded to your dashboard balance based on the delivered amount.</li>
                 </ul>
@@ -302,7 +242,7 @@ echo $header_html;
 
             <div id="liability" class="legal-section reveal">
                 <h2><i class="fas fa-balance-scale"></i> 7. Limitation of Liability</h2>
-                <p>LikexFollow acts strictly as an intermediary marketing platform.</p>
+                <p><?=lfE(lfBrand()['site_name'])?> acts strictly as an intermediary marketing platform.</p>
                 <p>We are in no way liable for any account suspension, photo deletion, or shadow-banning done by Instagram, Twitter, Facebook, YouTube, TikTok, or any other platform. You utilize our services at your own risk. We simply deliver the requested traffic/metrics.</p>
             </div>
 
@@ -311,21 +251,20 @@ echo $header_html;
                 <p>Your privacy is paramount. We employ robust 256-bit encryption protocols.</p>
                 <ul>
                     <li>We do not sell, rent, or trade your email address or order history to third-party marketing firms.</li>
-                    <li>Payment details (Credit Card numbers) are processed securely via verified gateways and are never stored on LikexFollow servers.</li>
+                    <li>Payment details (Credit Card numbers) are processed securely via verified gateways and are never stored on <?=lfE(lfBrand()['site_name'])?> servers.</li>
                     <li>We only utilize your data to fulfill your orders and send essential administrative updates.</li>
                 </ul>
             </div>
 
             <div id="copyright" class="legal-section reveal">
                 <h2><i class="fas fa-copyright"></i> 9. Intellectual Property</h2>
-                <p>All content included on this site, such as text, graphics, logos, button icons, images, audio clips, and digital downloads is the property of LikexFollow and protected by international copyright laws. Unauthorized reproduction or scraping of our website layout or data is strictly prohibited.</p>
+                <p>All content included on this site, such as text, graphics, logos, button icons, images, audio clips, and digital downloads is the property of <?=lfE(lfBrand()['site_name'])?> and protected by international copyright laws. Unauthorized reproduction or scraping of our website layout or data is strictly prohibited.</p>
             </div>
 
             <div id="contact-legal" class="legal-section reveal">
                 <h2><i class="fas fa-envelope"></i> 10. Contact & Disputes</h2>
                 <p>If you have any questions regarding these Terms of Service, or if you wish to report a violation, please reach out to our legal and support team.</p>
-                <p>Email: <strong>likexfollow.com@gmail.com</strong><br>
-                WhatsApp Support: <strong>0315-4922709</strong></p>
+                <p><a href="contact.php">Contact support</a></p>
                 <p>Any legal disputes arising out of the use of our services will be governed by the applicable laws of Pakistan.</p>
             </div>
 
@@ -398,11 +337,4 @@ echo $header_html;
     });
 </script>
 
-<?php 
-// Standard Public Footer Included
-if(file_exists('user/_footer.php')) {
-    include 'user/_footer.php'; 
-} else {
-    echo "</body></html>";
-}
-?>
+<?php lfFinish(); ?>

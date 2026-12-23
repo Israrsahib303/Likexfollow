@@ -31,9 +31,9 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 }
 ?>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Administrator sign-in</title><link rel="stylesheet" href="assets/css/lf.css"></head>
+<title>Administrator sign-in</title><link rel="stylesheet" href="assets/css/lf.css"><?php  if(defined('SITE_URL')) lfDesignHead('auth'); ?></head>
 <body class="lf-access"><main class="lf-card">
-<small>LIKEXFOLLOW / ISRAR LIAQAT</small><h1>Administrator sign-in</h1>
+<small><a href="./" class="il-auth-brand"><?=lfLogo()?></a></small><h1>Administrator sign-in</h1>
 <?php if ($error): ?><p role="alert"><?=sanitize($error)?></p><?php endif; ?>
 <form method="post"><input name="csrf_token" type="hidden" value="<?= generateCsrfToken() ?>">
 <label>Email address<input type="email" name="email" autocomplete="username" required></label>
