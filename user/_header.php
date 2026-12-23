@@ -92,9 +92,14 @@ function isActive($link, $current) {
 }
 
 function renderNavIcon($icon, $color) {
-    if (empty($icon)) return '';
-    $c = !empty($color) ? $color : '#374151'; 
-    return "<i class='$icon' style='color: $c; margin-right: 6px; font-size: 1em;'></i>";
+    $name=match(preg_replace('/^.*fa-/','',$icon)) {
+        'house','house-user','home'=>'home','cart-plus','plus'=>'plus','clock','history'=>'clock',
+        'coins','wallet'=>'wallet','store','bag'=>'bag','ticket','support','headset'=>'support',
+        'user'=>'user','layer-group'=>'layers','bolt','star'=>'spark','chart-line'=>'chart',
+        'globe'=>'out','list'=>'order','code'=>'code',default=>'grid'
+    };
+    $shade=$color ? ' style="color:'.lfE($color).'"':'';
+    return '<span class="il-nav-mark"'.$shade.'>'.lfIcon($name,18).'</span>';
 }
 
 require_once __DIR__.'/../includes/navigation.php';
@@ -306,7 +311,7 @@ $menu_items=lfMenu($db,$is_public_page??false);
                     </a>
                 <?php else: ?>
                     <div class="pill-group <?= isActive($item['link'], $current_page) ? 'active-group' : '' ?>">
-                        <a href="<?= $item['link'] ?>" class="pill-link group-main">
+                        <a href="<?= $item['link'] ?>" <?php if ($item['link']==='#'): ?>onclick="event.preventDefault(); toggleDesktopDrop('drop-<?= $item['id'] ?>',event)"<?php endif; ?> class="pill-link group-main">
                             <?= renderNavIcon($item['icon'], $item['icon_color']) ?>
                             <span><?= $item['label'] ?></span>
                         </a>
@@ -355,10 +360,10 @@ $menu_items=lfMenu($db,$is_public_page??false);
             <?php else: ?>
                 <div class="mob-group">
                     <div class="mob-header">
-                        <a href="<?= $item['link'] ?>" class="mob-item flex-grow-1 <?= isActive($item['link'], $current_page) ? 'mob-active' : '' ?>">
+                        <a href="<?= $item['link'] ?>" <?php if ($item['link']==='#'): ?>onclick="event.preventDefault(); this.nextElementSibling.click()"<?php endif; ?> class="mob-item flex-grow-1 <?= isActive($item['link'], $current_page) ? 'mob-active' : '' ?>">
                             <?= renderNavIcon($item['icon'], $item['icon_color']) ?> <span><?= $item['label'] ?></span>
                         </a>
-                        <button aria-label="Expand submenu" class="mob-arrow" onclick="toggleMobileSub('sub-<?= $item['id'] ?>', this)">
+                        <button aria-label="Expand submenu" class="mob-arrow" aria-expanded="false" onclick="toggleMobileSub('sub-<?= $item['id'] ?>', this)">
                             <span aria-hidden="true">⌄</span>
                         </button>
                     </div>
@@ -455,9 +460,9 @@ document.addEventListener('click', () => { document.querySelectorAll('.drop-box'
 
 function toggleMobileSub(id, btn) {
     const sub = document.getElementById(id);
-    const icon = btn.querySelector('i');
-    if(sub.style.display === 'block') { sub.style.display = 'none'; icon.classList.remove('fa-chevron-up'); icon.classList.add('fa-chevron-down'); } 
-    else { sub.style.display = 'block'; icon.classList.remove('fa-chevron-down'); icon.classList.add('fa-chevron-up'); }
+    const expand=sub.style.display!=='block';
+    sub.style.display=expand?'block':'none';
+    btn.setAttribute('aria-expanded',String(expand));
 }
 
 // 🔥 GLOBALLY ACCESSIBLE UNIQUE CURRENCY JS 🔥

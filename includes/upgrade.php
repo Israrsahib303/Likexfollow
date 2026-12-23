@@ -79,9 +79,14 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
             "refill_requests (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, order_id VARCHAR(255) NOT NULL, provider_id INT DEFAULT 0, api_order_id VARCHAR(255), refill_type VARCHAR(20) DEFAULT 'manual', status VARCHAR(50) DEFAULT 'Pending', api_response TEXT, date TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX(order_id,user_id))",
             "seo_blog_categories (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255) NOT NULL, slug VARCHAR(255) UNIQUE NOT NULL)",
             "seo_blogs (id INT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, slug VARCHAR(255) UNIQUE NOT NULL, category_id INT DEFAULT 0, content LONGTEXT, meta_title VARCHAR(255), meta_description VARCHAR(500), primary_keyword VARCHAR(255), lsi_keywords TEXT, featured_image VARCHAR(255), views INT DEFAULT 0, status INT DEFAULT 1, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
+            "lf_rental_history (id BIGINT AUTO_INCREMENT PRIMARY KEY,rental_id INT NOT NULL,actor INT NOT NULL,event VARCHAR(100) NOT NULL,created_at DATETIME DEFAULT CURRENT_TIMESTAMP, INDEX(rental_id,id))",
             "panel_rentals (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, panel_type VARCHAR(50), domain VARCHAR(255), admin_user VARCHAR(100), admin_pass VARCHAR(255), currency VARCHAR(10), price_per_month DECIMAL(12,2), status VARCHAR(30) DEFAULT 'Pending', expiry_date DATETIME, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
         ] as $definition) {
             $db->exec("CREATE TABLE IF NOT EXISTS $definition ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        }
+        if (!$db->query("SHOW COLUMNS FROM panel_rentals LIKE 'lf_auto_renew'")->fetch()) {
+            // Existing active plans retain their previous billing schedule.
+            $db->exec('ALTER TABLE panel_rentals ADD COLUMN lf_auto_renew TINYINT NOT NULL DEFAULT 1');
         }
         $db->exec("INSERT IGNORE INTO seo_blog_categories(name,slug) VALUES('Updates','updates')");
         if ($fresh) {

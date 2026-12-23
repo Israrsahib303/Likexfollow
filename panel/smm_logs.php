@@ -125,7 +125,7 @@ if (file_exists($file_path)) {
 .search-bar {
     width: 100%; margin-bottom: 20px;
 }
-.search-input {
+.search-input { box-sizing:border-box;max-width:100%;
     width: 100%; padding: 15px; border: 1px solid var(--border-color); border-radius: 10px;
     font-size: 1rem; box-shadow: 0 2px 4px rgba(0,0,0,0.02); outline: none;
 }
@@ -200,7 +200,7 @@ if (file_exists($file_path)) {
     </div>
 
     <div class="search-bar">
-        <input type="text" id="logSearch" class="search-input" placeholder="🔍 Search logs (e.g. 'Error', 'Order ID', 'Success')..." onkeyup="filterLogs()">
+        <input type="text" id="logSearch" class="search-input" placeholder="Search logs (e.g. 'Error', 'Order ID', 'Success')..." onkeyup="filterLogs()">
     </div>
 
     <div class="logs-wrapper" id="logsContainer">

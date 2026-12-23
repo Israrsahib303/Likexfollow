@@ -317,8 +317,8 @@ input:checked + .slider:before { transform: translateX(24px); }
 </style>
 
 <div class="profile-page">
-    <div class="bg-blob blob-1"></div>
-    <div class="bg-blob blob-2"></div>
+
+
 
     <div class="profile-container">
         
@@ -335,10 +335,10 @@ input:checked + .slider:before { transform: translateX(24px); }
 
         <div class="profile-header">
             <div class="avatar-box">
-                <i class="fa-solid fa-user-astronaut"></i>
+                <?=lfIcon('user',24)?>
             </div>
             <div class="user-info">
-                <h1>Hi, <?php echo $current_name ?: 'User'; ?>!</h1>
+                <h1>Hi, <?php echo lfE($current_name ?: 'User'); ?>!</h1>
                 <p>Manage your account settings and preferences for <strong><?php echo htmlspecialchars($user['email']); ?></strong></p>
             </div>
         </div>
@@ -348,7 +348,7 @@ input:checked + .slider:before { transform: translateX(24px); }
             <div class="setting-card">
                 <div class="card-top">
                     <div class="card-icon icon-profile">
-                        <i class="fa-solid fa-address-card"></i>
+                        <?=lfIcon('user',24)?>
                     </div>
                     <div class="card-title">
                         <h3>Personal Info</h3>
@@ -385,7 +385,7 @@ input:checked + .slider:before { transform: translateX(24px); }
             <div class="setting-card">
                 <div class="card-top">
                     <div class="card-icon icon-security">
-                        <i class="fa-solid fa-shield-halved"></i>
+                        <?=lfIcon('check',24)?>
                     </div>
                     <div class="card-title">
                         <h3>Security</h3>
@@ -417,7 +417,7 @@ input:checked + .slider:before { transform: translateX(24px); }
             <div class="setting-card">
                 <div class="card-top">
                     <div class="card-icon icon-2fa">
-                        <i class="fa-solid fa-mobile-screen-button"></i>
+                        <?=lfIcon('grid',24)?>
                     </div>
                     <div class="card-title">
                         <h3>Two-Step Authentication</h3>
@@ -456,7 +456,7 @@ input:checked + .slider:before { transform: translateX(24px); }
             <div class="setting-card">
                 <div class="card-top">
                     <div class="card-icon icon-api">
-                        <i class="fa-solid fa-code"></i>
+                        <?=lfIcon('code',24)?>
                     </div>
                     <div class="card-title">
                         <h3>Developer API</h3>
@@ -469,7 +469,7 @@ input:checked + .slider:before { transform: translateX(24px); }
                     <div class="copy-group">
                         <input type="text" id="apiKey" class="form-input" value="<?php echo $user['api_key'] ? $user['api_key'] : 'Not Generated'; ?>" readonly>
                         <button type="button" class="btn-copy" onclick="copyToClipboard('apiKey')" title="Copy Key">
-                            <i class="fa-regular fa-copy"></i>
+                            <?=lfIcon('layers',18)?>
                         </button>
                     </div>
                 </div>
@@ -479,7 +479,7 @@ input:checked + .slider:before { transform: translateX(24px); }
                     <div class="copy-group">
                         <input type="text" id="apiUrl" class="form-input" value="<?php echo SITE_URL; ?>/api_v2.php" readonly>
                         <button type="button" class="btn-copy" onclick="copyToClipboard('apiUrl')" title="Copy URL">
-                            <i class="fa-regular fa-copy"></i>
+                            <?=lfIcon('layers',18)?>
                         </button>
                     </div>
                 </div>

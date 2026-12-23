@@ -83,6 +83,8 @@ function lfBuyerLinks(): array {
         'transfer.php'=>['send','Transfer','Send balance to another account'],
         'tickets.php'=>['support','Support tickets','Ask about an order or payment'],
         'api.php'=>['code','API access','Connect your application'],
+        'receipt_maker.php'=>['order','Receipt maker','Prepare a payment receipt'],
+        'about.php'=>['user','About','Read the owner profile'],
         'tools.php'=>['grid','Creator tools','Work with links, text and images'],
         'rent_panel.php'=>['home','Rent a panel','Request a branded panel'],
         'tutorials.php'=>['order','Tutorials','Learn how to use the panel'],

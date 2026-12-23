@@ -46,6 +46,19 @@
       }),{threshold:.06});
       document.querySelectorAll('[data-enter],[data-count]').forEach(el=>observer.observe(el));
     }
+    const capsule=document.querySelector('.neo-capsule');
+    if (capsule) {
+      const inner=capsule.querySelector('.nav-inner'), desk=capsule.querySelector('.desk-menu');
+      const fit=()=>{
+        capsule.classList.remove('is-condensed');
+        const logo=inner.querySelector('.logo-area');
+        if (desk.clientWidth && (desk.scrollWidth>desk.clientWidth+3 || logo.scrollWidth>logo.clientWidth+3 ||
+            logo.clientWidth<88 || inner.scrollWidth>inner.clientWidth+3)) capsule.classList.add('is-condensed');
+      };
+      fit();window.addEventListener('resize',fit);
+      if (document.fonts) document.fonts.ready.then(fit);
+      window.addEventListener('load',fit,{once:true});
+    }
     const menu=document.querySelector('#il-find');
     if (menu) {
       const field=menu.querySelector('input');

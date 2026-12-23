@@ -213,3 +213,50 @@ html.il-site[data-area=customer] body,html.il-site[data-area=admin] body{backgro
 .il-site[data-area=customer] .app-screen :is(.ticket-list-card>div:first-child,.empty-icon){background:var(--il-paper)!important;color:var(--il-ink)!important;border-color:var(--il-rule)!important}
 .il-site .lf-admin .mobile-toggle{background:var(--il-paper);color:var(--il-tone);border:1px solid var(--il-rule)}
 @media(min-width:993px) and (max-width:1024px){.il-site .il-desktop-mode{display:block}}
+
+.il-site .il-menu-editor .il-split{align-items:start;grid-template-columns:1fr minmax(310px,.7fr)}
+.il-site .il-menu-editor #editor{display:grid;gap:16px}
+.il-site .il-menu-editor label{flex:1;font-weight:600;min-width:0}
+.il-site .il-menu-editor :is(select,input:not([type=checkbox])){width:100%;background:var(--il-canvas);color:var(--il-ink);border:1px solid var(--il-rule);border-radius:12px;font-size:15px;margin-top:6px;padding:11px;min-height:44px}
+.il-site #il-sequence{padding:0;list-style:none;margin-block:18px}
+.il-site #il-sequence li{cursor:grab;display:flex;align-items:center;gap:6px;min-width:0;padding:13px 0;border-bottom:1px solid var(--il-rule)}
+.il-site #il-sequence li>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.il-site #il-sequence .il-light{padding:8px 12px;min-height:40px}
+.il-site #il-sequence small{display:block;color:var(--il-muted)}
+.il-site #il-sequence a{font-weight:600;color:var(--il-tone)}
+.il-site .il-menu-editor button:disabled{opacity:.52;cursor:default}
+.il-site .il-nav-mark{display:inline-flex;align-items:center;margin-right:9px;color:var(--il-tone)}
+.il-site[data-mode=dark] .il-nav-mark{color:var(--il-tone)!important}
+.il-site .desk-menu .pill-link .il-nav-mark{display:none}
+.il-site .neo-capsule .purple-spin-bg{display:none}
+@property --il-angle {syntax:'<angle>';initial-value:45deg;inherits:false}
+@keyframes il-halo {to{--il-angle:405deg}}
+.il-site body .neo-capsule{overflow:visible;box-sizing:border-box;background:conic-gradient(from var(--il-angle),var(--il-rule),var(--il-accent),var(--il-paper),var(--il-glow),var(--il-rule));animation:il-halo 13s linear infinite}
+.il-site .neo-capsule .drop-box{background:var(--il-paper)!important;border:1px solid var(--il-rule);width:245px;max-height:64vh}
+.il-site .neo-capsule .drop-box a{color:var(--il-ink);font-weight:500;gap:5px}
+.il-site .neo-capsule :is(.pill-group:hover,.drop-box a:hover){background:var(--il-glow)}
+.il-site .neo-capsule .pill-trigger{color:var(--il-tone)}
+.il-site .drawer-panel .mob-arrow[aria-expanded=true] span{display:inline-block;transform:rotate(180deg)}
+.il-site .neo-capsule.is-condensed .desk-menu{display:none!important}
+.il-site .neo-capsule.is-condensed .hamburger{display:flex!important;flex-direction:column;gap:4px}
+.il-site .neo-capsule.is-condensed .hamburger .bar{height:2px;width:19px;display:block}
+@media(max-width:850px){
+ .il-site .il-menu-editor .il-split{grid-template-columns:minmax(0,1fr)}
+ .il-site .il-menu-editor #editor{grid-row:1}
+}
+
+.il-site .il-form{display:grid;gap:18px;text-align:left;margin:18px 0;min-width:0}
+.il-site .il-form :is(h2,h3,p){margin:0}
+.il-site .il-form label{display:block;font:600 14px/1.6 var(--il-font);color:var(--il-ink);min-width:0}
+.il-site .il-form :is(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea){width:100%;margin-top:6px;min-width:0;min-height:46px;border-radius:13px;background:var(--il-canvas);color:var(--il-ink);border:1px solid var(--il-rule);font:400 16px var(--il-font);padding:10px 13px}
+.il-site .il-form :is(input[type=radio],input[type=checkbox]){width:18px;height:18px;vertical-align:middle;margin:0 5px 0 0}
+.il-site .il-rent .il-panel{overflow-wrap:anywhere}
+.il-site .il-rent .il-actions{flex-wrap:wrap;margin-top:14px}
+.il-site .il-rent h2{margin-block:20px}
+.il-site .il-rent .il-form h2{margin-block:0}
+.il-site .il-plan{cursor:pointer;padding:20px;border-radius:var(--il-r);border:1px solid var(--il-rule);transition:background .2s,transform .2s}
+.il-site .il-plan:has(:checked){border-color:var(--il-tone);background:var(--il-glow)}
+.il-site .il-plan:hover{transform:translateY(-2px)}
+.il-site .il-plan strong{display:block;letter-spacing:-.03em;font-size:20px;margin:12px 0 8px}
+.il-site .il-plan small{font-size:14px;font-weight:400;color:var(--il-muted)}
+.il-site .il-rent details{margin:12px 0}.il-site .il-rent summary{cursor:pointer;color:var(--il-tone)}
