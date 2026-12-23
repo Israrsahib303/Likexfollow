@@ -1,59 +1,28 @@
 <?php
 include '_smm_header.php';
 
-// --- 1. PHP PROCESSOR ---
-$error = ''; $success = '';
-
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $content = trim($_POST['mass_order_content']); 
-    $lines = explode("\n", $content);
-    $count = 0; $fail = 0; $total_charge = 0;
-
-    $db->beginTransaction();
+$error = $success = '';
+if ($_SERVER['REQUEST_METHOD']==='POST') {
     try {
-        foreach ($lines as $line) {
-            $line = trim($line);
-            if (empty($line)) continue;
-            
-            // Format: ID|Link|Qty
-            $parts = explode('|', $line);
-            if (count($parts) != 3) { $fail++; continue; }
-            
-            $sid = (int)trim($parts[0]);
-            $link = trim($parts[1]);
-            $qty = (int)trim($parts[2]);
-            
-            $s = $db->query("SELECT * FROM smm_services WHERE id=$sid AND is_active=1")->fetch();
-            if (!$s || $qty < $s['min'] || $qty > $s['max']) { $fail++; continue; }
-            
-            $price = ($qty/1000) * $s['service_rate'];
-            
-            // Currency Conversion for Deducting (Database is usually base currency, but if user sees converted, we need to handle)
-            // Assuming Database stores Base/PKR. If user has USD, we convert back or just deduct raw amount if base is consistent.
-            // Let's stick to Standard Logic: Deduct Rate * Qty
-            
-            $u = $db->query("SELECT balance FROM users WHERE id=".$_SESSION['user_id'])->fetch();
-            if ($u['balance'] < $price) { $fail++; continue; }
-            
-            $db->prepare("UPDATE users SET balance=balance-? WHERE id=?")->execute([$price, $_SESSION['user_id']]);
-            $db->prepare("INSERT INTO smm_orders (user_id, service_id, service_name, link, quantity, charge, status, api_provider_id, created_at) VALUES (?,?,?,?,?,?, 'pending', ?, NOW())")
-               ->execute([$_SESSION['user_id'], $sid, $s['name'], $link, $qty, $price, $s['provider_id']]);
-            
-            $total_charge += $price;
-            $count++;
-        }
-        $db->commit();
-        
-        if ($count > 0) {
-            $success = "✅ Successfully placed $count orders! (Total: ".formatCurrency($total_charge).")";
-            if ($fail > 0) $error = "⚠️ $fail orders failed (Invalid limits/balance).";
-        } else {
-            $error = "❌ Failed. Check inputs or balance.";
-        }
-
-    } catch (Exception $e) {
-        $db->rollBack();
-        $error = "Error: " . $e->getMessage();
+        if (!verifyCsrfToken($_POST['csrf_token']??'') || empty($_POST['batch_key'])) throw new DomainException('Refresh the form to retry.');
+        $rows=preg_split('/\R/',trim($_POST['mass_order_content']??''));
+        if (count($rows)>100) throw new DomainException('Maximum 100 orders per batch.');
+        $checkout=new Checkout($db,(int)$_SESSION['user_id']);
+        $total=lfAtomic($db,function() use($rows,$checkout) {
+            $total=0;
+            foreach ($rows as $i=>$line) {
+                $parts=explode('|',$line);
+                if (count($parts)!==3) throw new DomainException('Invalid row '.($i+1));
+                [$sid,$url,$qty]=$parts;
+                $r=$checkout->add(['service_id'=>$sid,'link'=>$url,'quantity'=>$qty,'request_id'=>$_POST['batch_key'].'-'.$i]);
+                $total+=$r['charge'];
+            }
+            if (abs((float)($_POST['expected_amount']??-1)-$total)>0.001) throw new DomainException('Prices changed. Refresh the batch.');
+            return $total;
+        });
+        $success=count($rows).' orders placed for '.formatCurrency($total);
+    } catch (Throwable $e) {
+        $error=$e instanceof DomainException?sanitize($e->getMessage()):'Batch failed. Please check order history.';
     }
 }
 
@@ -62,11 +31,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 $cats = $db->query("SELECT * FROM smm_categories WHERE is_active=1 ORDER BY sort_order ASC, name ASC")->fetchAll(PDO::FETCH_ASSOC);
 
 // Fetch Services
-$svcs = $db->query("SELECT id, name, category, service_rate, min, max FROM smm_services WHERE is_active=1 ORDER BY name ASC")->fetchAll(PDO::FETCH_ASSOC);
+$svcs = $db->query("SELECT s.* FROM smm_services s JOIN smm_providers p ON p.id=s.provider_id WHERE p.is_active=1 AND s.is_active=1 AND s.manually_deleted=0 AND s.owner_disabled=0 AND COALESCE(s.service_type,'') <> 'Custom Comments' ORDER BY s.name")->fetchAll(PDO::FETCH_ASSOC);
 
 // Group Services by Category Name for JS
 $services_by_cat = [];
+$book=new RateBook($db,(int)$_SESSION['user_id']);
 foreach ($svcs as $s) {
+    $s['service_rate']=$book->rate($s);
+    $s=array_intersect_key($s,array_flip(['id','category','name','service_rate','service_type','min','max']));
     $catName = trim($s['category']);
     $services_by_cat[$catName][] = $s;
 }
@@ -159,7 +131,7 @@ body { background: var(--bg-body); color: #1f2937; font-family: 'Inter', sans-se
 
 <div class="mass-container">
     <div class="page-header">
-        <h1 class="page-title">📦 Mass Order</h1>
+        <h1 class="page-title">Mass Order</h1>
         <p class="page-desc">Add multiple orders at once.</p>
     </div>
 
@@ -167,7 +139,10 @@ body { background: var(--bg-body); color: #1f2937; font-family: 'Inter', sans-se
     <?php if($success): ?><div style="background:#d1fae5;color:#065f46;padding:15px;border-radius:8px;margin-bottom:20px;"><?= $success ?></div><?php endif; ?>
 
     <form method="POST" id="massForm" style="display:none;">
-        <textarea name="mass_order_content" id="massInput"></textarea>
+        <input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
+        <input type="hidden" name="batch_key" value="<?=bin2hex(random_bytes(16))?>">
+        <input type="hidden" name="expected_amount" id="batchAmount">
+        <textarea name="mass_order_content"  id="massInput"></textarea>
     </form>
 
     <div id="rows-container">
@@ -268,6 +243,7 @@ function loadServices(catSelect) {
             const opt = document.createElement('option');
             opt.value = s.id;
             opt.dataset.rate = s.service_rate; // Store Base Rate
+            opt.dataset.unit=s.service_type;
             opt.dataset.min = s.min;
             opt.dataset.max = s.max;
             opt.innerText = `${s.id} - ${s.name}`;
@@ -310,11 +286,12 @@ function calcTotal() {
         if (svcSelect.value && qtyInput.value && opt) {
             const rate = parseFloat(opt.dataset.rate); // Base PKR rate
             const qty = parseInt(qtyInput.value);
-            total += (qty / 1000) * rate;
+            total += Math.round((opt.dataset.unit==='Package'?rate:qty*rate/1000)*100)/100;
         }
     });
 
     // Display Conversion
+    document.getElementById('batchAmount').value=total.toFixed(2);
     if(cur.code !== 'PKR') total *= cur.rate;
     
     document.getElementById('grandTotal').innerText = `${cur.sym} ${total.toFixed(2)}`;
@@ -322,6 +299,7 @@ function calcTotal() {
 
 // 4. Submit
 function submitOrders() {
+    calcTotal();
     let data = "";
     let hasData = false;
     

@@ -368,7 +368,7 @@ h3.h-md { font-size: 20px; font-weight: 700; color: var(--text); letter-spacing:
     <div class="quick-actions fade-in-up d-1">
         <a href="smm_order.php" class="action-pill"><i class="fas fa-plus-circle"></i> New Order</a>
         <a href="mass_order.php" class="action-pill"><i class="fas fa-layer-group"></i> Mass Order</a>
-        <a href="services.php" class="action-pill"><i class="fas fa-list"></i> Services</a>
+        <a href="../services.php" class="action-pill"><i class="fas fa-list"></i> Services</a>
         <a href="tickets.php" class="action-pill"><i class="fas fa-headset"></i> Support</a>
     </div>
 

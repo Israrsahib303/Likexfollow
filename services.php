@@ -4,7 +4,7 @@ session_start();
 require_once 'includes/db.php';
 require_once 'includes/helpers.php';
 
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE STARTS ---
+// --- 🚀 Page metadata STARTS ---
 global $db;
 $current_public_page = basename($_SERVER['PHP_SELF']);
 $current_url = $_SERVER['REQUEST_URI'];
@@ -30,14 +30,12 @@ if (isset($db)) {
         }
         
         // 2. Frontend-to-Backend: Live Traffic Crawler Tracker (Feeds log analyzer & traffic stats directly)
-        $log_stmt = $db->prepare("INSERT IGNORE INTO semrush_server_logs (ip_address, crawl_url, status_code, user_agent, crawl_date) VALUES (?, ?, ?, ?, ?)");
-        $log_stmt->execute([$user_ip, $current_url, 200, $user_agent, date('Y-m-d H:i:s')]);
         
     } catch (PDOException $e) {
         // Silently skip if database is sleeping or migrating
     }
 }
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE ENDS ---
+// --- 🚀 Page metadata ENDS ---
 
 // --- 1. Header Logic & AUTO-SEO INJECTION ---
 $user_id = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
@@ -46,9 +44,8 @@ ob_start();
 include 'user/_header.php'; 
 $header_html = ob_get_clean();
 
-// 🚀 INTEGRATING BEAST SEO AUTO-INJECTOR INTO BUFFERED HEADER 🚀
-if (file_exists(__DIR__ . '/seo_auto_injector.php')) {
-    require_once __DIR__ . '/seo_auto_injector.php';
+if (file_exists(__DIR__ . '/includes/meta.php')) {
+    require_once __DIR__ . '/includes/meta.php';
     
     // Remove old static title to prevent duplication
     $header_html = preg_replace('/<title>.*?<\/title>/i', '', $header_html);
@@ -78,7 +75,7 @@ if ($curr_code != 'PKR') {
 try {
     $stmt = $db->query("
         SELECT * FROM smm_services 
-        WHERE is_active = 1 AND manually_deleted = 0 
+        WHERE is_active=1 AND owner_disabled=0 AND manually_deleted=0 AND provider_id IN (SELECT id FROM smm_providers WHERE is_active=1) 
         ORDER BY category ASC, service_rate ASC
     ");
     $services = $stmt->fetchAll();
@@ -250,7 +247,7 @@ body { background-color: var(--bg-body); font-family: 'Inter', sans-serif; color
                                     // 🔥 RELATIONAL CALCULATED CUSTOM USER RATE
                                     $base_rate = (float)$s['service_rate'];
                                     if ($user_id > 0) {
-                                        $base_rate = get_final_user_price($user_id, $s['provider_id'], $s['category'], $s['id'], $base_rate);
+                                        $base_rate = get_final_user_price($user_id, $s['provider_id'], $s['category'], $s['id'], $base_rate, $s['base_price']);
                                     }
                                     
                                     $rate = $base_rate;

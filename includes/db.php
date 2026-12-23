@@ -7,7 +7,7 @@ require_once __DIR__ . '/config.php';
 
 // Create a new PDO instance
 try {
-    $db = new PDO("mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=utf8mb4", DB_USER, DB_PASS);
+    $db = new PDO("mysql:host=" . str_replace(":",";port=",DB_HOST) . ";dbname=" . DB_NAME . ";charset=utf8mb4", DB_USER, DB_PASS);
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
 

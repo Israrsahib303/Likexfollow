@@ -55,59 +55,20 @@ function getIconPath($serviceName, $path, $icons) {
     return ''; 
 }
 
-// --- REFILL/CANCEL LOGIC ---
-if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
-    $order_id = (int)$_POST['order_id'];
+require_once __DIR__.'/../includes/fulfilment.php';
+if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['action'])) {
     try {
-        // LEFT JOIN ensures the query doesn't fail if service is deleted
-        $stmt_order = $db->prepare("SELECT o.*, s.has_refill, s.has_cancel, p.api_url, p.api_key
-                                    FROM smm_orders o
-                                    LEFT JOIN smm_services s ON o.service_id = s.id
-                                    LEFT JOIN smm_providers p ON s.provider_id = p.id
-                                    WHERE o.id = ? AND o.user_id = ?");
-        $stmt_order->execute([$order_id, $user_id]);
-        $order = $stmt_order->fetch();
-
-        if (!$order || empty($order['provider_order_id'])) {
-            $error = 'Action unavailable: Provider link missing for this old order.';
-        } else {
-            $api = new SmmApi($order['api_url'], $order['api_key']);
-            if ($_POST['action'] == 'refill' && !empty($order['has_refill'])) {
-                $can_refill = true;
-                if ($order['status'] == 'completed') {
-                    $completion_time = strtotime($order['updated_at']);
-                    if (time() < ($completion_time + 86400)) {
-                        $can_refill = false;
-                        $error = 'Refill available 24 hours after completion.';
-                    }
-                } else { 
-                    $can_refill = false; 
-                    $error = 'Order must be completed first.';
-                }
-
-                if ($can_refill) {
-                    $result = $api->refillOrder($order['provider_order_id']);
-                    if ($result['success']) {
-                        $db->prepare("UPDATE smm_orders SET updated_at = NOW() WHERE id = ?")->execute([$order_id]);
-                        $success = 'Refill request sent for Order #' . $order['id'] . '.';
-                    } else { $error = 'Refill failed: ' . ($result['error'] ?? 'Provider error'); }
-                }
-            } elseif ($_POST['action'] == 'cancel' && !empty($order['has_cancel'])) {
-                $result = $api->cancelOrder($order['provider_order_id']);
-                if ($result['success']) {
-                    $success = 'Cancel request sent. System will update status shortly.'; 
-                } else { 
-                    $error = 'Cancel request failed. Error: ' . ($result['error'] ?? 'Unknown API error.'); 
-                }
-            }
-        }
-    } catch (Exception $e) { $error = $e->getMessage(); }
+        if (!verifyCsrfToken($_POST['csrf_token']??'')) throw new DomainException('Refresh the page.');
+        $success=lfAfterSale($db,$user_id,(int)$_POST['order_id'],$_POST['action'])['message'];
+    } catch (Throwable $e) {
+        $error=$e instanceof DomainException?$e->getMessage():'Request failed. Check your order history.';
+    }
 }
 
 // --- NEW: FETCH USER SUMMARY STATS ---
 try {
     $stmt_stats = $db->prepare("SELECT 
-        SUM(charge) as total_spent,
+        SUM(charge-COALESCE(refund_paid,0)) as total_spent,
         COUNT(CASE WHEN status IN ('pending', 'in_progress', 'processing') THEN 1 END) as active_orders,
         COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_orders
         FROM smm_orders WHERE user_id = ?");
@@ -506,7 +467,7 @@ try {
                     </div>
                     
                     <div class="sh-actions">
-                        <form method="POST" style="flex:1;">
+                        <form method="POST" style="flex:1;"><input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
                             <input type="hidden" name="order_id" value="<?= $order['id'] ?>">
                             <input type="hidden" name="action" value="refill">
                             <button type="submit" class="btn-refill-elite <?= $btnState ?>" <?= $canRefill ? '' : 'disabled' ?> <?= $timerAttr ?>>
@@ -515,7 +476,7 @@ try {
                         </form>
                         
                         <?php if ($canCancel): ?>
-                        <form method="POST" style="flex:1;">
+                        <form method="POST" style="flex:1;"><input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
                             <input type="hidden" name="order_id" value="<?= $order['id'] ?>">
                             <input type="hidden" name="action" value="cancel">
                             <button type="submit" class="btn-cancel">✕ Cancel</button>

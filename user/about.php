@@ -635,7 +635,7 @@
             <div class="avatar-section">  
                 <div class="avatar-ring"></div>  
                 <div class="avatar-inner">  
-                    <img src="../assets/img/Mypic.jpeg" alt="Israr Liaqat" class="avatar-img">  
+                    <img src="../assets/img/Mypic.webp" alt="Israr Liaqat" class="avatar-img">  
                 </div>  
                 <div class="verified-icon">  
                     <i class="fas fa-check"></i>  

@@ -4,7 +4,7 @@ session_start();
 require_once 'includes/db.php';
 require_once 'includes/helpers.php';
 
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE STARTS ---
+// --- 🚀 Page metadata STARTS ---
 global $db;
 $current_public_page = basename($_SERVER['PHP_SELF']);
 $current_url = $_SERVER['REQUEST_URI'];
@@ -28,11 +28,9 @@ if (isset($db)) {
             if (!empty($seo_data['meta_keywords'])) $seo_kws = $seo_data['meta_keywords'];
         }
         
-        $log_stmt = $db->prepare("INSERT IGNORE INTO semrush_server_logs (ip_address, crawl_url, status_code, user_agent, crawl_date) VALUES (?, ?, ?, ?, ?)");
-        $log_stmt->execute([$user_ip, $current_url, 200, $user_agent, date('Y-m-d H:i:s')]);
     } catch (PDOException $e) {}
 }
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE ENDS ---
+// --- 🚀 Page metadata ENDS ---
 
 // --- 1. Header Logic & AUTO-SEO INJECTION ---
 $user_id = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
@@ -41,9 +39,8 @@ ob_start();
 include 'user/_header.php'; 
 $header_html = ob_get_clean();
 
-// 🚀 INTEGRATING BEAST SEO AUTO-INJECTOR INTO BUFFERED HEADER 🚀
-if (file_exists(__DIR__ . '/seo_auto_injector.php')) {
-    require_once __DIR__ . '/seo_auto_injector.php';
+if (file_exists(__DIR__ . '/includes/meta.php')) {
+    require_once __DIR__ . '/includes/meta.php';
     
     // Remove old static tags to prevent duplication
     $header_html = preg_replace('/<title>.*?<\/title>/i', '', $header_html);

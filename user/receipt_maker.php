@@ -9,7 +9,7 @@ $logo_url = !empty($site_logo) ? "../assets/img/$site_logo" : "";
 
 // --- ICONS LIST (Dropdown ke liye) ---
 $icon_options = [
-    'smm.png' => 'Default (SMM)',
+    'smm.jpg' => 'Default (SMM)',
     'Instagram.png' => 'Instagram',
     'TikTok.png' => 'TikTok',
     'Youtube.png' => 'YouTube',
@@ -314,7 +314,7 @@ $icon_options = [
 <div id="icon-dropdown-template" class="icon-dropdown">
     <?php foreach($icon_options as $file => $name): ?>
     <div class="icon-opt" onclick="selectIcon(this, '<?= $file ?>')">
-        <img src="../assets/img/icons/<?= $file ?>" onerror="this.src='../assets/img/icons/smm.png'">
+        <img src="../assets/img/icons/<?= $file ?>" onerror="this.src='../assets/img/icons/smm.jpg'">
         <span><?= $name ?></span>
     </div>
     <?php endforeach; ?>
@@ -338,7 +338,7 @@ window.onload = function() {
     });
 };
 
-function addItem(name='', qty=1, price=0, icon='smm.png') {
+function addItem(name='', qty=1, price=0, icon='smm.jpg') {
     rowCount++;
     const id = rowCount;
     
@@ -442,7 +442,7 @@ function updateRec() {
         if(name) {
             outBox.innerHTML += `
             <div class="t-row">
-                <img src="${brandPath}${icon}" class="t-icon" onerror="this.src='../assets/img/icons/smm.png'">
+                <img src="${brandPath}${icon}" class="t-icon" onerror="this.src='../assets/img/icons/smm.jpg'">
                 <div class="t-desc">
                     <span class="t-name">${name}</span>
                     <span class="t-sub">Qty: ${qty}</span>

@@ -229,11 +229,11 @@ $display_name = htmlspecialchars(trim($display_name));
         mask-image: linear-gradient(to right, transparent 30%, black 100%);
     }
 
-    .hc-smm::before { background-image: url('../assets/img/icons/smm.png'); }
-    .hc-store::before { background-image: url('../assets/img/icons/sub.png'); }
-    .hc-dl::before { background-image: url('../assets/img/icons/down.png'); }
-    .hc-usdt::before { background-image: url('../assets/img/usdtbg.png'); }
-    .hc-support::before { background-image: url('../assets/img/icons/down.png'); }
+    .hc-smm::before { background-image: url('../assets/img/icons/smm.jpg'); }
+    .hc-store::before { background-image: url('../assets/img/icons/sub.jpg'); }
+    .hc-dl::before { background-image: url('../assets/img/icons/down.jpg'); }
+    .hc-usdt::before { background-image: url('../assets/img/usdtbg.jpg'); }
+    .hc-support::before { background-image: url('../assets/img/icons/down.jpg'); }
 
     .hub-card:hover::before { opacity: 1; transform: scale(1.05); }
 

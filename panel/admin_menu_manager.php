@@ -1,7 +1,7 @@
 <?php
 // --- 1. SETUP & LOGIC ---
 require_once __DIR__ . '/../includes/helpers.php';
-require_once __DIR__ . '/admin_lock.php';
+
 require_once __DIR__ . '/_auth_check.php';
 
 // --- AJAX HANDLER: SAVE ORDER ---
@@ -11,7 +11,7 @@ if (isset($_POST['action']) && $_POST['action'] == 'save_order') {
 
     $menu = json_decode($_POST['menu'], true);
     
-    function updateMenuOrder($items, $parent_id = 0, $db) {
+    function updateMenuOrder($items, $parent_id, $db) {
         foreach ($items as $index => $item) {
             $stmt = $db->prepare("UPDATE admin_menus SET parent_id = ?, sort_order = ? WHERE id = ?");
             $stmt->execute([$parent_id, $index + 1, $item['id']]);

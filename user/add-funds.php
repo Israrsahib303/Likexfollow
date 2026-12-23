@@ -9,30 +9,12 @@ $error = '';
 $success = '';
 
 // --- HELPER FUNCTION: Validate Promo Code (Backend) ---
-function validatePromoCode($db, $code, $amount, $user_id) {
-    if (empty($code)) return ['status' => false];
-
-    $stmt = $db->prepare("SELECT * FROM promo_codes WHERE code = ? AND is_active = 1");
-    $stmt->execute([$code]);
-    $promo = $stmt->fetch(PDO::FETCH_ASSOC);
-
-    if (!$promo) return ['status' => false, 'msg' => 'Invalid Promo Code'];
-    if ($promo['max_uses'] > 0 && $promo['current_uses'] >= $promo['max_uses']) return ['status' => false, 'msg' => 'Promo Limit Reached'];
-    if ($amount < $promo['min_deposit']) return ['status' => false, 'msg' => 'Min deposit ' . formatCurrency($promo['min_deposit']) . ' required'];
-
-    // Calculate Bonus
-    $bonus = ($amount * $promo['deposit_bonus']) / 100;
-    
-    return [
-        'status' => true,
-        'bonus' => $bonus,
-        'id' => $promo['id'],
-        'code' => $promo['code'],
-        'percent' => $promo['deposit_bonus']
-    ];
+require_once __DIR__.'/../includes/deposits.php';
+function validatePromoCode($db,$code,$amount,$user_id) {
+    try { return lfPromo($db,$code,$amount); }
+    catch (DomainException $e) {return ['status'=>false,'msg'=>$e->getMessage()];}
 }
 
-// --- AJAX HANDLER: Check Promo (New Integrated Logic) ---
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['action'] == 'check_promo') {
     // Output clean JSON only
     while (ob_get_level()) { ob_end_clean(); }
@@ -88,71 +70,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
             $error = 'Please enter a valid TXN ID and Amount.';
         } else {
             try {
-                $stmt = $db->prepare("SELECT * FROM email_payments WHERE txn_id = ? AND status = 'pending' FOR UPDATE");
-                $stmt->execute([$txn_id]);
-                $unclaimed_payment = $stmt->fetch();
-
-                if (!$unclaimed_payment) {
-                    $error = 'Transaction ID not found or already claimed. Wait 5 mins if just paid.';
-                } 
-                elseif (abs((float)$unclaimed_payment['amount'] - $amount) > 0.01) {
-                    $error = 'Amount mismatch! System found: ' . formatCurrency($unclaimed_payment['amount']);
-                } else {
-                    // Check Limits
-                    $stmt_method = $db->prepare("SELECT min_amount, max_amount FROM payment_methods WHERE name LIKE ?");
-                    $stmt_method->execute(['%NayaPay%']);
-                    $method_limits = $stmt_method->fetch();
-                    
-                    if ($method_limits && $method_limits['min_amount'] > 0 && $amount < $method_limits['min_amount']) {
-                         $error = 'Minimum deposit is ' . formatCurrency($method_limits['min_amount']);
-                    } elseif ($method_limits && $method_limits['max_amount'] > 0 && $amount > $method_limits['max_amount']) {
-                         $error = 'Maximum deposit is ' . formatCurrency($method_limits['max_amount']);
-                    } else {
-                        // VALIDATE PROMO CODE
-                        $bonus_amount = 0;
-                        $promo_data = [];
-                        if (!empty($promo_code_input)) {
-                            $promo_check = validatePromoCode($db, $promo_code_input, $amount, $user_id);
-                            if ($promo_check['status']) {
-                                $bonus_amount = $promo_check['bonus'];
-                                $promo_data = $promo_check;
-                            }
-                        }
-
-                        $db->beginTransaction();
-                        
-                        // 1. Add Original Amount
-                        $wallet->addCredit($user_id, $amount, 'payment', $unclaimed_payment['id'], 'NayaPay Claim: ' . $txn_id);
-                        
-                        // 2. Add Bonus (if valid)
-                        if ($bonus_amount > 0) {
-                            $wallet->addCredit($user_id, $bonus_amount, 'bonus', $promo_data['id'], 'Promo Bonus: ' . $promo_data['code']);
-                            // Update Promo Usage
-                            $db->prepare("UPDATE promo_codes SET current_uses = current_uses + 1 WHERE id = ?")->execute([$promo_data['id']]);
-                        }
-
-                        // 3. Mark Claimed
-                        $stmt_claim = $db->prepare("UPDATE email_payments SET status = 'claimed', claimed_by_user_id = ?, claimed_at = NOW() WHERE id = ?");
-                        $stmt_claim->execute([$user_id, $unclaimed_payment['id']]);
-                        
-                        // 4. Log Payment
-                        $stmt_log = $db->prepare("INSERT INTO payments (user_id, method, amount, txn_id, status, gateway_ref, created_at, approved_at) VALUES (?, 'NayaPay-Auto', ?, ?, 'approved', ?, NOW(), NOW())");
-                        $stmt_log->execute([$user_id, $amount, $txn_id, 'email_payment_id:' . $unclaimed_payment['id']]);
-                        
-                        $db->commit();
-                        
-                        redirect("add-funds.php?success=claimed&amount=" . $amount . "&bonus=" . $bonus_amount);
-                    }
-                }
-            } catch (Exception $e) {
-                if ($db->inTransaction()) $db->rollBack();
-                $error = 'Error: ' . $e->getMessage();
+                $bonus=lfClaim($db,(int)$user_id,$txn_id,$amount,$promo_code_input);
+                redirect('add-funds.php?success=claimed&amount='.$amount.'&bonus='.$bonus);
+            } catch (Throwable $e) {
+                $error=$e instanceof DomainException?$e->getMessage():'Payment not confirmed. Check your history.';
             }
         }
     }
 }
 
-// --- LOGIC 2: Manual Deposit (SECURED) ---
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['action'] == 'manual_deposit') {
     
     // CSRF CHECK
@@ -165,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
         $promo_code_input = strtoupper(sanitize($_POST['promo_code'] ?? ''));
         $screenshot = $_FILES['screenshot'];
 
-        $stmt_method = $db->prepare("SELECT min_amount, max_amount FROM payment_methods WHERE name = ?");
+        $stmt_method = $db->prepare("SELECT min_amount, max_amount FROM payment_methods WHERE is_active=1 AND name = ?");
         $stmt_method->execute([$method]);
         $method_limits = $stmt_method->fetch();
 
@@ -178,32 +104,24 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
         } elseif ($screenshot['size'] > 2 * 1024 * 1024) {
             $error = 'Screenshot too large (Max 2MB).';
         } else {
-            // Promo Check for Manual (Visual only for Admin)
-            if (!empty($promo_code_input)) {
-                $promo_check = validatePromoCode($db, $promo_code_input, $amount, $_SESSION['user_id']);
-                if ($promo_check['status']) {
-                    $txn_id .= " | Promo: " . $promo_code_input . " (Bonus: " . number_format($promo_check['bonus'], 2) . ")";
-                } else {
-                    $txn_id .= " | Invalid Promo: " . $promo_code_input;
-                }
+            $path=null;
+            try {
+                if (!$method_limits || str_contains($txn_id,' | ') || strlen($txn_id)>200) throw new DomainException('Check the method and transaction ID.');
+                $promo=$promo_code_input!==''?lfPromo($db,$promo_code_input,$amount):null;
+                $dir=__DIR__.'/../assets/uploads/';
+                if (!is_dir($dir)) mkdir($dir,0750,true);
+                $ext=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','image/gif'=>'gif'][mime_content_type($screenshot['tmp_name'])]??null;
+                if (!$ext || !getimagesize($screenshot['tmp_name'])) throw new DomainException('Choose a valid screenshot.');
+                $name='ss_'.bin2hex(random_bytes(16)).'.'.$ext;
+                if (!move_uploaded_file($screenshot['tmp_name'],$dir.$name)) throw new DomainException('Screenshot upload failed.');
+                $path=$dir.$name;
+                lfQuery($db,"INSERT INTO payments(user_id,method,amount,txn_id,screenshot_path,status,promo_id) VALUES(?,?,?,?,?,'pending',?)",
+                    [$_SESSION['user_id'],$method,round($amount,2),$txn_id,$name,$promo['id']??null]);
+                redirect("add-funds.php?success=manual");
+            } catch (Throwable $e) {
+                if ($path) unlink($path);
+                $error=$e instanceof DomainException?$e->getMessage():'Deposit request failed.';
             }
-
-            $upload_dir = __DIR__ . '/../assets/uploads/';
-            $allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-            $f_type = mime_content_type($screenshot['tmp_name']);
-            
-            if (in_array($f_type, $allowed)) {
-                $ext = pathinfo($screenshot['name'], PATHINFO_EXTENSION);
-                $fname = uniqid('ss_', true) . '.' . $ext;
-                
-                if (move_uploaded_file($screenshot['tmp_name'], $upload_dir . $fname)) {
-                    try {
-                        $stmt = $db->prepare("INSERT INTO payments (user_id, method, amount, txn_id, screenshot_path, status) VALUES (?, ?, ?, ?, ?, 'pending')");
-                        $stmt->execute([$_SESSION['user_id'], $method, $amount, $txn_id, $fname]);
-                        redirect("add-funds.php?success=manual");
-                    } catch (PDOException $e) { $error = 'DB Error: ' . $e->getMessage(); }
-                } else { $error = 'Upload failed. Permission denied.'; }
-            } else { $error = 'Invalid image format.'; }
         }
     }
 }

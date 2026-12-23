@@ -80,7 +80,7 @@ try {
     }
 
     // 3. Fetch Services
-    $stmt = $db->query("SELECT s.*, p.api_url as provider_api FROM smm_services s LEFT JOIN smm_providers p ON s.provider_id = p.id WHERE s.is_active = 1 ORDER BY s.category ASC, s.service_rate ASC");
+    $stmt = $db->query("SELECT s.*, p.api_url as provider_api FROM smm_services s JOIN smm_providers p ON s.provider_id = p.id WHERE p.is_active=1 AND s.owner_disabled=0 AND s.manually_deleted=0 AND s.is_active=1 ORDER BY s.category ASC, s.service_rate ASC");
     $all_services = $stmt->fetchAll();
     
     $services_json = [];
@@ -111,18 +111,21 @@ try {
             }
         }
         
-        // If service matches an existing app, add it. Otherwise, IGNORE it (Deletes Others).
-        if ($app_name) {
+        if ($app_name===null) {
+            $app_name=$full_cat?:'Other';
+            $grouped_apps[$app_name]=['services'=>[],'filters'=>[]];
+        }
+        if ($app_name!==null) {
             
             // 🔥 🔥 YAHAN PE CUSTOM DISCOUNT LOGIC APPLY HOGA 🔥 🔥
             // Helper function ko call kiya hai (from helpers.php)
-            $custom_rate = get_final_user_price($user_id, $s['provider_id'], $s['category'], $s['id'], $s['service_rate']);
+            $custom_rate = get_final_user_price($user_id, $s['provider_id'], $s['category'], $s['id'], $s['service_rate'], $s['base_price']);
             $s['service_rate'] = $custom_rate;
             
             $grouped_apps[$app_name]['services'][] = $s; 
             
             // Build JSON Data
-            $is_comment = (stripos($s['name'], 'Comment') !== false || stripos($s['category'], 'Comment') !== false);
+            $is_comment = (strcasecmp($s['service_type'] ?? '', 'Custom Comments')===0);
             $has_drip = (isset($s['dripfeed']) && $s['dripfeed'] == 1) ? 1 : 0;
             
             // 🔥 CORRECTED LXF ID GENERATION FOR FRONTEND
@@ -474,21 +477,22 @@ try {
     </div>
 
     <div id="view-home" class="view-section active">
-        <h3>Apps</h3>
+        <h3>Services</h3>
+        <?php if (!$services_json): ?><p>No active services are available. Please check back later.</p><?php endif; ?>
         <div class="grid-container">
             <?php foreach($grouped_apps as $appName => $data): 
-                $finalIconPath = '../assets/img/icons/smm.png';
+                $finalIconPath = '../assets/img/icons/smm.jpg';
                 if (isset($db_app_icons[$appName])) {
                     $finalIconPath = '../assets/uploads/' . $db_app_icons[$appName];
                 } elseif (isset($main_app_icons[$appName])) {
                     $finalIconPath = '../assets/img/icons/' . $main_app_icons[$appName];
                 }
             ?>
-            <div class="app-card" onclick="goToApp('<?= $appName ?>', '<?= $finalIconPath ?>')">
+            <div class="app-card" onclick="goToApp(<?=htmlspecialchars(json_encode($appName),ENT_QUOTES)?>, <?=htmlspecialchars(json_encode($finalIconPath),ENT_QUOTES)?>)">
                 <div class="app-icon-wrap">
-                    <img src="<?= $finalIconPath ?>" onerror="this.src='../assets/img/icons/smm.png'">
+                    <img src="<?= sanitize($finalIconPath) ?>" onerror="this.src='../assets/img/icons/smm.jpg'">
                 </div>
-                <span class="app-name"><?= $appName ?></span>
+                <span class="app-name"><?= sanitize((string)$appName) ?></span>
             </div>
             <?php endforeach; ?>
         </div>
@@ -554,6 +558,13 @@ try {
             </div>
             
             <form action="smm_order_action.php" method="POST" id="order-form">
+                <input type="hidden" name="csrf_token" value="<?= generateCsrfToken() ?>">
+                <input type="hidden" name="request_id" id="request-key" value="<?= bin2hex(random_bytes(16)) ?>">
+                <input type="hidden" name="expected_amount" id="expected-amount">
+                <div id="drip-group" hidden>
+                  <label>Runs <input type="number" class="form-input-ios" id="lf-runs" name="runs" min="1" max="1000" value="1"></label>
+                  <label>Interval in minutes <input type="number" class="form-input-ios" name="interval" min="1" max="43200" value="60"></label>
+                </div>
                 <!-- IMPORTANT: Backend needs normal numeric ID -->
                 <input type="hidden" name="service_id" id="m-id"> 
                 
@@ -585,7 +596,7 @@ try {
                 <span class="total-label">Total Amount</span>
                 <span id="m-total" class="total-value">0.00</span>
             </div>
-            <button type="button" class="btn-submit-ios" onclick="submitOrder()">Place Order</button>
+            <div id="order-message" role="alert" style="color:#942036"></div><button type="button" class="btn-submit-ios" onclick="submitOrder()">Place Order</button>
         </div>
     </div>
 </div>
@@ -600,7 +611,7 @@ try {
         <h2 class="success-title">Success!</h2>
         <p class="success-msg">Your order has been placed successfully.</p>
         
-        <button class="btn-check-order" onclick="window.location.href='https://likexfollow.com/user/smm_history.php'">
+        <button class="btn-check-order" onclick="window.location.href='smm_history.php'">
             Check Order
         </button>
 
@@ -682,7 +693,7 @@ function goToApp(appName, iconPath) {
     
     document.getElementById('subcat-title').innerText = appName;
     let headIcon = document.getElementById('subcat-app-icon');
-    if(iconPath && !iconPath.includes('smm.png')) {
+    if(iconPath && !iconPath.includes('smm.jpg')) {
         headIcon.src = iconPath;
         headIcon.style.display = 'block';
     } else {
@@ -693,6 +704,10 @@ function goToApp(appName, iconPath) {
     container.innerHTML = ''; 
     
     const filters = window.appsData[appName]?.filters || [];
+    if (!filters.length) {
+        goToServices('*','All services');
+        return;
+    }
     
     if(filters.length === 0) {
         container.innerHTML = "<div style='color:#999; padding:20px;'>No categories found.</div>";
@@ -743,7 +758,7 @@ function goToServices(keywords, filterName) {
     
     document.getElementById('svc-list-title').innerText = `${filterName}`;
     let headIcon = document.getElementById('svc-app-icon');
-    if(currentAppIcon && !currentAppIcon.includes('smm.png')) {
+    if(currentAppIcon && !currentAppIcon.includes('smm.jpg')) {
         headIcon.src = currentAppIcon;
         headIcon.style.display = 'block';
     } else {
@@ -912,6 +927,8 @@ function openModal(id) {
         etaBox.style.display = 'none';
     }
 
+    document.getElementById('lf-runs').value=1;
+    document.getElementById('drip-group').hidden=!s.drip || s.is_comment || s.type === 'Package';
     document.getElementById('m-qty').value=''; 
     document.getElementById('m-com').value=''; 
     document.getElementById('m-link').value='';
@@ -920,9 +937,12 @@ function openModal(id) {
     const qtyGroup = document.getElementById('grp-qty');
     const comGroup = document.getElementById('grp-com');
 
+    document.getElementById('m-qty').required=!s.is_comment;
+    document.getElementById('m-com').required=!!s.is_comment;
     if(s.type === 'Package') {
         qtyGroup.style.display='none'; 
         comGroup.style.display='none'; 
+        document.getElementById('m-qty').min = document.getElementById('m-qty').max = 1;
         document.getElementById('m-qty').value = '1'; 
         updatePrice(1);
     } else if(s.is_comment || s.type === 'Custom Comments') { 
@@ -971,9 +991,12 @@ function startFilterAutoScroll() {
     }, 40);
 }
 
+document.getElementById('lf-runs').addEventListener('input',()=>updatePrice(+document.getElementById('m-qty').value));
 function updatePrice(qty) {
     if(!currSvc) return;
-    let p = (currSvc.type === 'Package') ? currSvc.rate : (qty/1000)*currSvc.rate;
+    let p = (currSvc.type === 'Package') ? currSvc.rate : qty * Number(document.getElementById('lf-runs').value) * currSvc.rate / 1000;
+    p=Math.round((p + Number.EPSILON)*100)/100;
+    document.getElementById('expected-amount').value=p.toFixed(2);
     if(window.currConfig.code!=='PKR') p*=window.currConfig.rate;
     document.getElementById('m-total').innerText = window.currConfig.sym + ' ' + p.toFixed(2);
 }
@@ -1010,40 +1033,27 @@ document.getElementById('m-com').addEventListener('input', function(){
     updatePrice(c); 
 });
 
-document.getElementById('order-form').addEventListener('submit', function(e) {
+document.getElementById('order-form').addEventListener('submit', async function(e) {
     e.preventDefault();
-    const formData = new FormData(this);
     const btn = document.querySelector('.btn-submit-ios');
-    
-    let oldText = btn.innerText;
-    btn.innerText = 'Processing...';
-    btn.style.opacity = '0.7';
-
-    fetch('smm_order_action.php', { method:'POST', body: formData })
-    .then(r=>r.text())
-    .then(res => {
+    if(btn.disabled) return;
+    btn.disabled=true;
+    btn.textContent='Processing…';
+    const err=document.getElementById('order-message');
+    err.textContent='';
+    try {
+        const response=await fetch(this.action,{method:'POST',body:new FormData(this),headers:{Accept:'application/json'}});
+        if(response.redirected) throw new Error('Sign in again to continue.');
+        const data=await response.json().catch(()=>null);
+        if(!response.ok || !data?.ok || !data.order) throw new Error(data?.error || 'Order not confirmed. Check order history.');
         closeModal();
-        btn.innerText = oldText;
-        btn.style.opacity = '1';
-
-        const successModal = document.getElementById('ios-success-modal');
-        successModal.classList.add('active');
-
-        var count = 200;
-        var defaults = { origin: { y: 0.7 } };
-
-        function fire(particleRatio, opts) {
-            confetti(Object.assign({}, defaults, opts, { particleCount: Math.floor(count * particleRatio) }));
-        }
-
-        fire(0.25, { spread: 26, startVelocity: 55, colors:['#6366f1','#818cf8'] });
-        fire(0.2, { spread: 60 });
-        fire(0.35, { spread: 100, decay: 0.91, scalar: 0.8 });
-        fire(0.1, { spread: 120, startVelocity: 25, decay: 0.92, scalar: 1.2 });
-        fire(0.1, { spread: 120, startVelocity: 45 });
-
-        setTimeout(() => { window.location.href = 'https://likexfollow.com/user/smm_history.php'; }, 5000);
-    });
+        document.getElementById('ios-success-modal').classList.add('active');
+        setTimeout(()=>location.assign('smm_history.php'),1400);
+    } catch (error) {
+        err.textContent=error instanceof TypeError ? 'Connection lost. Check order history or retry with the same details.' : error.message;
+        btn.disabled=false;
+        btn.textContent='Place Order';
+    }
 });
 
 // 🔥 DYNAMIC SEARCH LOGIC (LXF ID + Name)
@@ -1091,7 +1101,7 @@ document.getElementById('global-search').addEventListener('input', function(e){
     }
 });
 
-VanillaTilt.init(document.querySelectorAll(".app-card"), { max: 10, speed: 400, glare: true, "max-glare": 0.2, scale: 1.05 });
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) window.VanillaTilt?.init(document.querySelectorAll(".app-card"), { max: 10, speed: 400, glare: true, "max-glare": 0.2, scale: 1.05 });
 </script>
 </body>
 </html>

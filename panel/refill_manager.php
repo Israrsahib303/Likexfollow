@@ -268,17 +268,14 @@ function actionRefill(refillId, actionStatus) {
             let formData = new FormData();
             formData.append('refill_id', refillId);
             formData.append('status', actionStatus);
-            // formData.append('csrf_token', '<?php // echo generateCsrfToken(); ?>'); // Optional agar admin auth strong ho
+            formData.append('csrf_token','<?=generateCsrfToken()?>');
 
             fetch('refill_admin_action.php', {
                 method: 'POST',
                 body: formData
             })
             .then(response => response.json())
-            .catch(() => {
-                // Simulation response if backend file is missing
-                return new Promise(resolve => setTimeout(() => resolve({status: 'success'}), 800));
-            })
+            .catch(() => ({status:'error',message:'Connection interrupted. Check refill history.'}))
             .then(data => {
                 if (data.status === 'success') {
                     Swal.fire('Updated!', 'The refill status has been updated.', 'success').then(() => {

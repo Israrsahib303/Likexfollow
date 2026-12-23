@@ -203,18 +203,16 @@ if (isset($_POST['update_balance'])) {
     $reason = sanitize($_POST['reason']);
     
     try {
-        $db->beginTransaction();
-        if ($type == 'add') {
-            $db->prepare("UPDATE users SET balance = balance + ? WHERE id = ?")->execute([$amount, $uid]);
-            $db->prepare("INSERT INTO wallet_ledger (user_id, type, amount, note) VALUES (?, 'credit', ?, ?)")->execute([$uid, $amount, "Admin: $reason"]);
-            $_SESSION['flash_success'] = "Added " . formatCurrency($amount);
-        } else {
-            $db->prepare("UPDATE users SET balance = balance - ? WHERE id = ?")->execute([$amount, $uid]);
-            $db->prepare("INSERT INTO wallet_ledger (user_id, type, amount, note) VALUES (?, 'debit', ?, ?)")->execute([$uid, $amount, "Admin: $reason"]);
-            $_SESSION['flash_success'] = "Deducted " . formatCurrency($amount);
-        }
-        $db->commit();
-    } catch (Exception $e) { $db->rollBack(); $_SESSION['flash_error'] = $e->getMessage(); }
+        if (!hasPermission('add_balance') || !verifyCsrfToken($_POST['lf_csrf']??'')) throw new DomainException('Access denied or form expired.');
+        lfAtomic($db,function() use($db,$uid,$amount,$type,$reason) {
+            lfQuery($db,'INSERT INTO lf_adjustments(admin_id,user_id,amount) VALUES(?,?,?)',[$_SESSION['user_id'],$uid,$type==='add'?$amount:-$amount]);
+            $id=$db->lastInsertId();
+            $wallet=new Wallet($db);
+            if ($type==='add') $wallet->addCredit($uid,$amount,'admin_adjust',$id,$reason);
+            elseif (!$wallet->addDebit($uid,$amount,'admin_adjust',$id,$reason)) throw new DomainException('Insufficient balance.');
+        });
+        $_SESSION['flash_success']='Balance updated.';
+    } catch (Throwable $e) { $_SESSION['flash_error']=$e instanceof DomainException?$e->getMessage():'Adjustment failed.'; }
     echo "<script>window.location.href='users.php';</script>"; exit;
 }
 
@@ -782,7 +780,7 @@ $users = $stmt->fetchAll();
         <h3 style="margin:0 0 10px 0;">Manage Wallet</h3>
         <p id="fundUser" style="margin-bottom:20px; color:#86868B;"></p>
         <form method="POST">
-            <input type="hidden" name="update_balance" value="1"><input type="hidden" name="user_id" id="fund_uid">
+            <input type="hidden" name="lf_csrf" value="<?=generateCsrfToken()?>"><input type="hidden" name="update_balance" value="1"><input type="hidden" name="user_id" id="fund_uid">
             <div class="form-group"><label class="form-label">Type</label><select name="type" class="ios-select" style="width:100%;"><option value="add">Add Funds (+)</option><option value="deduct">Deduct Funds (-)</option></select></div>
             <div class="form-group"><label class="form-label">Amount</label><input type="number" name="amount" class="ios-input" style="width:100%;" step="any" required></div>
             <div class="form-group"><label class="form-label">Note</label><input type="text" name="reason" class="ios-input" style="width:100%;" placeholder="e.g. Refund" required></div>

@@ -71,7 +71,7 @@ foreach ($bad_keywords as $bk) {
 }
 
 // Icon Logic
-$icon_file = 'smm.png';
+$icon_file = 'smm.jpg';
 $brands = [
     'Instagram' => 'Instagram.png', 'TikTok' => 'TikTok.png', 'YouTube' => 'Youtube.png',
     'Facebook' => 'Facebook.png', 'Twitter' => 'Twitter.png', 'Spotify' => 'Spotify.png', 

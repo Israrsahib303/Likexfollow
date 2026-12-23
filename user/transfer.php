@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     
     $sender = $db->query("SELECT * FROM users WHERE id=$uid")->fetch();
     
-    if (!password_verify($pass, $sender['password_hash'])) {
+    if (!verifyCsrfToken($_POST['csrf_token']??'') || !password_verify($pass, $sender['password_hash'])) {
         $msg = "<div class='alert alert-danger'>
                     <svg width='20' height='20' fill='none' stroke='currentColor' viewBox='0 0 24 24'><path d='M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z'></path></svg>
                     <span>Incorrect Password!</span>
@@ -30,16 +30,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         } elseif ($rcv['id'] == $uid) {
             $msg = "<div class='alert alert-danger'><span>Cannot send to yourself.</span></div>";
         } else {
-            $db->beginTransaction();
             try {
-                $db->prepare("UPDATE users SET balance = balance - ? WHERE id=?")->execute([$amt, $uid]);
-                $db->prepare("UPDATE users SET balance = balance + ? WHERE id=?")->execute([$amt, $rcv['id']]);
-                $db->prepare("INSERT INTO transfers (sender_id, receiver_id, amount) VALUES (?,?,?)")->execute([$uid, $rcv['id'], $amt]);
-                $db->commit();
+                (new Wallet($db))->transfer((int)$uid,(int)$rcv['id'],(float)$amt);
                 $msg = "<div class='alert alert-success'><span>Sent <b>".formatCurrency($amt)."</b> to ".sanitize($email)."</span></div>";
                 $user_balance -= $amt;
             } catch (Exception $e) {
-                $db->rollBack();
+                if ($db->inTransaction()) $db->rollBack();
                 $msg = "<div class='alert alert-danger'>Transaction Failed.</div>";
             }
         }
@@ -167,7 +163,7 @@ body {
 
         <?php echo $msg; ?>
 
-        <form method="POST" autocomplete="off">
+        <form method="POST" autocomplete="off"><input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
             <div class="form-group">
                 <label class="form-label">Receiver Email</label>
                 <div class="input-wrapper">

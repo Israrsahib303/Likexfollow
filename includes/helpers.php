@@ -259,7 +259,7 @@ function hasPermission($key) {
     global $db;
     if (session_status() === PHP_SESSION_NONE) session_start();
 
-    if (isset($_SESSION['user_id']) && $_SESSION['user_id'] == 1) return true;
+
 
     if (isset($_SESSION['user_id'])) {
         $stmt = $db->prepare("SELECT permissions, role FROM users WHERE id = ?");
@@ -281,57 +281,12 @@ function hasPermission($key) {
 // ==========================================
 // 🔥 OPTION 1: DISCOUNT ON PROFIT ONLY 🔥
 // ==========================================
-function get_final_user_price($user_id, $provider_id, $category_name, $service_id, $service_rate, $api_cost = null) {
+require_once __DIR__.'/checkout.php';
+function get_final_user_price($user_id,$provider_id,$category_name,$service_id,$service_rate,$api_cost=null) {
     global $db;
-    
-    // Agar user logged in nahi hai to base rate do
-    if (!$user_id || $user_id <= 0) return $service_rate;
-
-    // 1. Agar loop me $api_cost (base_price) nahi diya, toh Query karo
-    if ($api_cost === null) {
-        $stmt_cost = $db->prepare("SELECT base_price FROM smm_services WHERE id = ?");
-        $stmt_cost->execute([$service_id]);
-        $api_cost = (float) $stmt_cost->fetchColumn();
-    }
-    
-    // Fallback in case of DB issue
-    if ($api_cost <= 0) {
-        $api_cost = $service_rate / 2;
-    }
-
-    // 2. Fetch User Custom Rate from DB
-    $u = $db->query("SELECT custom_rate FROM users WHERE id = " . (int)$user_id)->fetch();
-    $global_rate = (float)($u['custom_rate'] ?? 0);
-    
-    $stmt = $db->prepare("SELECT target_type, custom_rate FROM user_custom_rates WHERE user_id = ? AND ( (target_type='provider' AND target_id=?) OR (target_type='category' AND target_id=?) OR (target_type='service' AND target_id=?) )");
-    $stmt->execute([$user_id, $provider_id, $category_name, $service_id]);
-    $rates = $stmt->fetchAll(PDO::FETCH_KEY_PAIR); 
-    
-    $final_percent = 0;
-    if (isset($rates['service'])) {
-        $final_percent = (float)$rates['service'];
-    } elseif (isset($rates['category'])) {
-        $final_percent = (float)$rates['category'];
-    } elseif (isset($rates['provider'])) {
-        $final_percent = (float)$rates['provider'];
-    } else {
-        $final_percent = $global_rate;
-    }
-    
-    // 🔥 NEW PROFIT LOGIC: Discount applies only to the Profit Margin!
-    $profit_margin = $service_rate - $api_cost;
-    
-    // Agar kisi service mein profit pehle se zero hai, usme discount nahi lagega!
-    if ($profit_margin <= 0) {
-        return max($api_cost, $service_rate); 
-    }
-    
-    // + means Surcharge (increases profit), - means Discount (decreases profit)
-    $adjusted_profit = $profit_margin * (1 + ($final_percent / 100));
-    
-    // API Cost will NEVER decrease!
-    $new_price = $api_cost + $adjusted_profit;
-    
-    return max($api_cost, $new_price); 
+    if (!$user_id) return $service_rate;
+    static $books=[];
+    $books[$user_id] ??= new RateBook($db,(int)$user_id);
+    $api_cost ??= lfQuery($db,'SELECT base_price FROM smm_services WHERE id=?',[$service_id])->fetchColumn();
+    return $books[$user_id]->rate(['id'=>$service_id,'provider_id'=>$provider_id,'category'=>$category_name,'service_rate'=>$service_rate,'base_price'=>$api_cost]);
 }
-?>

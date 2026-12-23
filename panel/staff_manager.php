@@ -72,14 +72,11 @@ try {
 $all_permissions = [
     'seo_content' => [
         'icon' => 'fa-magnifying-glass-chart', 
-        'label' => 'SEMrush & SEO Hub (All 20+ Files)',
+        'label' => 'Publishing',
         'caps' => [
-            'seo_full_access' => '★ FULL SEO ACCESS (Master Switch)',
+            'seo_full_access' => '★ Manage publishing',
             'manage_site_seo' => 'Global Site Meta Tags',
-            'semrush_data' => 'SEMrush Data (Vault, Gaps, Ideas)',
-            'seo_prompt_builder' => 'AI Prompt Builder',
             'manage_blogs' => 'Publish & Manage Blogs',
-            'seo_traffic_logs' => 'Traffic & Crawler Logs'
         ]
     ],
     'orders' => [
@@ -305,7 +302,7 @@ $all_permissions = [
             
             <div class="perm-summary">
                 <?php if(in_array('seo_full_access', $u_perms)): ?>
-                    <span class="ps-tag has-perm master-seo"><i class="fas fa-crown"></i> Full SEO Master</span>
+                    <span class="ps-tag has-perm master-seo"><i class="fas fa-crown"></i> Publishing Master</span>
                 <?php else: ?>
                     <span class="ps-tag <?= in_array('view_orders',$u_perms)?'has-perm':'' ?>">Orders</span>
                     <span class="ps-tag <?= in_array('view_tickets',$u_perms)?'has-perm':'' ?>">Support</span>

@@ -4,8 +4,8 @@ if (session_status() === PHP_SESSION_NONE) session_start();
 // 🔥 SMART PUBLIC SEO EXCEPTION LIST 🔥
 // In pages par login ka lock bypass ho jayega taake SEO/Guests inko access kar sakein
 $current_page = basename($_SERVER['PHP_SELF']);
-$public_seo_pages = ['index.php', 'services.php', 'faq.php', 'api_docs.php', 'about.php', 'contact.php', 'terms.php', 'blog.php', 'blog_post.php', 'products.php', 'store.php', 'product_details.php', 'rent_panel.php'];
-$is_public_page = in_array($current_page, $public_seo_pages);
+$public_seo_pages = ['index.php', 'services.php', 'faq.php', 'api-docs.php', 'about.php', 'contact.php', 'terms.php', 'blog.php', 'blog_post.php', 'products.php', 'store.php', 'product_details.php', 'rent_panel.php'];
+$is_public_page = !str_ends_with(dirname($_SERVER['SCRIPT_NAME']),'/user') && in_array($current_page, [...$public_seo_pages,'blog_view.php'],true);
 
 // --- 🔒 0. SMART LOGIN CHECK ---
 if (!isset($_SESSION['user_id']) && !$is_public_page) {
@@ -22,7 +22,7 @@ if (file_exists(__DIR__ . '/../includes/db.php')) {
 }
 
 // Sirf tab requireLogin() chalao jab user dashboard mein ho, public SEO page par nahi
-if (isset($_SESSION['user_id']) || !$is_public_page) {
+if (!$is_public_page) {
     if(function_exists('requireLogin')) {
         requireLogin();
     }
@@ -99,9 +99,8 @@ if (isset($db)) {
     } catch(Exception $e){}
 }
 
-// 🚀 INTEGRATING BEAST SEO AUTO-INJECTOR 🚀
-if (file_exists(__DIR__ . '/../seo_auto_injector.php')) {
-    require_once __DIR__ . '/../seo_auto_injector.php';
+if (file_exists(__DIR__ . '/../includes/meta.php')) {
+    require_once __DIR__ . '/../includes/meta.php';
 }
 
 // ==========================================
@@ -118,72 +117,14 @@ function renderNavIcon($icon, $color) {
     return "<i class='$icon' style='color: $c; margin-right: 6px; font-size: 1em;'></i>";
 }
 
-$menu_items = [];
-$hide_links = [
-    'p2p_trading.php', 
-    'premium_store.php', 
-    'downloads.php', 
-    'ai_tools.php', 
-    'sub_dashboard.php',
-    'sub_orders.php',         
-    'crypto_history.php',     
-    'my_downloads.php',       
-    'services.php',           
-    'smm_services.php'        
-]; 
-
-if (isset($db)) {
-    try {
-        $raw_menus = $db->query("SELECT * FROM navigation WHERE is_active=1 ORDER BY sort_order ASC")->fetchAll(PDO::FETCH_ASSOC);
-        $by_id = [];
-        
-        foreach ($raw_menus as $m) {
-            if (in_array($m['link'], $hide_links)) continue;
-            
-            $m['children'] = [];
-            $by_id[$m['id']] = $m;
-        }
-        
-        foreach ($by_id as $id => $m) {
-            if ($m['parent_id'] == 0) {
-                $menu_items[$id] = &$by_id[$id];
-            } else {
-                if (isset($by_id[$m['parent_id']])) {
-                    $by_id[$m['parent_id']]['children'][] = &$by_id[$id];
-                } else {
-                    $menu_items[$id] = &$by_id[$id];
-                }
-            }
-        }
-    } catch (Exception $e) {}
-}
-
-// 🔥 INJECTING MISSING VIP NAV OPTIONS SYSTEM-WIDE 🔥
-$menu_items['rent_panel'] = [
-    'id' => 'rent_panel',
-    'parent_id' => 0,
-    'label' => 'Rent Panel',
-    'link' => 'rent_panel.php',
-    'icon' => 'fas fa-rocket',
-    'icon_color' => '#8b5cf6',
-    'children' => []
-];
-
-$menu_items['smart_refill'] = [
-    'id' => 'smart_refill',
-    'parent_id' => 0,
-    'label' => 'Refills',
-    'link' => 'refills.php',
-    'icon' => 'fas fa-arrows-rotate',
-    'icon_color' => '#3b82f6',
-    'children' => []
-];
+require_once __DIR__.'/../includes/navigation.php';
+$menu_items=lfMenu($db,$is_public_page??false);
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
     <?php if (isset($beast_seo_injection)): ?>
         <?= $beast_seo_injection ?>
@@ -191,7 +132,7 @@ $menu_items['smart_refill'] = [
         <title><?= htmlspecialchars($meta_title) ?></title>
         <meta name="description" content="<?= htmlspecialchars($meta_desc) ?>">
     <?php endif; ?>
-    <link rel="shortcut icon" href="https://likexfollow.com/assets/img/favicon.jpg">
+    <link rel="shortcut icon" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
     <link rel="stylesheet" href="../assets/css/smm_style.css?v=4.0">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -352,6 +293,8 @@ $menu_items['smart_refill'] = [
         .wt-btn { width: 100%; padding: 16px; background: #25D366; color: white; font-weight: 700; border: none; border-radius: 14px; cursor: pointer; font-size: 1rem; }
         <?php endif; ?>
     </style>
+<link rel="stylesheet" href="<?=sanitize(SITE_URL)?>/assets/css/lf.css?v=1">
+    <script defer src="<?=sanitize(SITE_URL)?>/assets/js/lf.js?v=1"></script>
 </head>
 <body class="smm-app-theme">
 
@@ -419,7 +362,7 @@ $menu_items['smart_refill'] = [
             </div>
             
             <?php if (isset($_SESSION['user_id'])): ?>
-            <a href="profile.php" class="nav-btn icon-btn" title="Profile">
+            <a href="<?=sanitize(SITE_URL)?>/user/profile.php" class="nav-btn icon-btn" title="Profile">
                 <i class="fas fa-user-circle" style="font-size: 1.6rem; color: #4f46e5;"></i>
             </a>
             <?php else: ?>
@@ -428,7 +371,7 @@ $menu_items['smart_refill'] = [
             </a>
             <?php endif; ?>
 
-            <button class="hamburger" id="hamBtn">
+            <button type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="drawerPanel" class="hamburger" id="hamBtn">
                 <span class="bar"></span><span class="bar"></span><span class="bar"></span>
             </button>
         </div>
@@ -439,7 +382,7 @@ $menu_items['smart_refill'] = [
 <div class="drawer-panel" id="drawerPanel">
     <div class="drawer-top">
         <h3 class="m-0 fw-bold">Menu</h3>
-        <button id="closeDrawer" class="close-btn-styled"><i class="fas fa-times"></i></button>
+        <button id="closeDrawer" aria-label="Close navigation" class="close-btn-styled"><i class="fas fa-times"></i></button>
     </div>
     <div class="drawer-scroll-area">
         <?php foreach($menu_items as $item): ?>

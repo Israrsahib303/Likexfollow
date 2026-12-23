@@ -1,6 +1,5 @@
 <?php
 // File: register.php - Premium Signup with WhatsApp Trap for Google Users
-// Beast9 Final: Consistent UI + Data Collection + Google Interception + SEMrush SEO Engine
 
 ob_start(); // Buffering start for header redirects
 if (session_status() === PHP_SESSION_NONE) session_start();
@@ -12,7 +11,7 @@ if (file_exists(__DIR__ . '/includes/google_config.php')) {
     require_once __DIR__ . '/includes/google_config.php';
 }
 
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE STARTS ---
+// --- 🚀 Page metadata STARTS ---
 global $db;
 $current_public_page = basename($_SERVER['PHP_SELF']);
 $current_url = (isset($_SERVER['HTTPS']) ? "https" : "http") . "://$_SERVER[HTTP_HOST]$_SERVER[REQUEST_URI]";
@@ -36,12 +35,9 @@ if (isset($db)) {
             if (!empty($seo_data['meta_keywords'])) $seo_kws = $seo_data['meta_keywords'];
         }
         
-        // Traffic Logger for SEMrush Engine
-        $log_stmt = $db->prepare("INSERT IGNORE INTO semrush_server_logs (ip_address, crawl_url, status_code, user_agent, crawl_date) VALUES (?, ?, ?, ?, ?)");
-        $log_stmt->execute([$user_ip, $current_url, 200, $user_agent, date('Y-m-d H:i:s')]);
     } catch (PDOException $e) {}
 }
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE ENDS ---
+// --- 🚀 Page metadata ENDS ---
 
 // --- 0. AUTO-FIX DATABASE (Ensure phone column exists) ---
 try {
@@ -198,11 +194,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
     <?php 
-    if (file_exists(__DIR__ . '/seo_auto_injector.php')) {
-        require_once __DIR__ . '/seo_auto_injector.php'; 
+    if (file_exists(__DIR__ . '/includes/meta.php')) {
+        require_once __DIR__ . '/includes/meta.php'; 
         echo $beast_seo_injection; 
     } else {
     ?>
@@ -387,6 +383,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         }
 
     </style>
+<link rel="stylesheet" href="<?=sanitize(SITE_URL)?>/assets/css/lf.css?v=1">
+    <script defer src="<?=sanitize(SITE_URL)?>/assets/js/lf.js?v=1"></script>
 </head>
 <body>
 

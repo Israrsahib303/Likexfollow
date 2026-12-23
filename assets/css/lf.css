@@ -1,0 +1,88 @@
+/* Shared mobile layout, focus styles and purple theme. */
+:root{--lf-ink:#221938;--lf-brand:#6528c6;--lf-secondary:#f3edff;--lf-rule:#e6dff4;--lf-ease:cubic-bezier(.22,.8,.25,1)}
+:focus-visible{outline:3px solid #9f79ef;outline-offset:3px}
+[hidden]{display:none!important}
+.lf-access,.lf-admin{font-family:Inter,system-ui,sans-serif;background:#faf8ff;color:var(--lf-ink);margin:0}
+.lf-access{display:grid;min-height:100dvh;place-items:center;padding:28px 16px;box-sizing:border-box;background:radial-gradient(ellipse at 20% 15%,#eee4ff,transparent 49%),radial-gradient(ellipse at 90% 80%,#e7d9ff,transparent 47%),#fcfbff}
+.lf-card,.lf-card *,.lf-overview *,.lf-public-nav *{box-sizing:border-box}
+.lf-card{background:#fff;border:1px solid var(--lf-rule);box-shadow:0 18px 60px #4017810c;border-radius:24px;color:var(--lf-ink);width:100%;max-width:760px;padding:clamp(20px,4vw,36px);margin:14px auto;overflow-wrap:anywhere;text-align:left;animation:lf-in .34s var(--lf-ease)}
+.lf-access .lf-card{max-width:474px}
+.lf-card h1,.lf-overview h1{font-size:clamp(26px,4vw,36px);font-weight:750;letter-spacing:-.04em;line-height:1.2;margin:12px 0 22px}
+.lf-card small,.lf-overview small{color:var(--lf-brand);font-size:12px;font-weight:750;letter-spacing:.12em}
+.lf-card p{line-height:1.5;color:#5c5274}
+.lf-card a,.lf-overview a{color:var(--lf-brand);text-decoration:none;font-weight:650}
+.lf-card label{display:block;font-size:14px;font-weight:650;margin:14px 0}
+.lf-card input:not([type=checkbox]),.lf-card textarea,.lf-card select{margin-top:7px;width:100%;border-radius:13px;border:1px solid #d8d0e8;background:#fdfcff;color:#281743;font:400 16px/1.45 system-ui;padding:12px}
+.lf-card button,.lf-access button,.lf-public-nav .lf-button{width:100%;border-radius:14px;background:linear-gradient(115deg,#8544ea,#5419b2);color:white;font-weight:650;font-size:16px;border:0;min-height:48px;padding:12px 18px;cursor:pointer;margin:8px 0 14px;transition:transform .2s var(--lf-ease),box-shadow .2s}
+.lf-card button:active,.lf-public-nav a:active,.btn-submit-ios:active{transform:scale(.98)}
+.lf-card [role=alert],#order-message{color:#912450;font-size:14px}
+.lf-public-nav{position:fixed;inset:0 0 auto;z-index:5000;background:rgba(255,255,255,.95);border-bottom:1px solid var(--lf-rule);backdrop-filter:blur(20px);font:600 15px Inter,system-ui,sans-serif}
+.lf-public-bar{display:flex;align-items:center;gap:24px;margin:auto;padding:10px 24px;max-width:1220px;min-height:74px}
+.lf-public-bar a{color:var(--lf-ink);text-decoration:none}
+.lf-public-bar img{max-height:44px;width:auto;max-width:159px;object-fit:contain}
+.lf-public-bar .lf-brand{display:flex;align-items:center;margin-right:auto}
+.lf-public-links{display:flex;align-items:center;gap:22px}
+.lf-public-links a:hover{color:var(--lf-brand)}
+.lf-public-nav .lf-button{width:auto;min-height:44px;margin:0;display:inline-flex;align-items:center;white-space:nowrap}
+.lf-toggle,.lf-admin .mobile-toggle,.hamburger{min-width:44px;min-height:44px;align-items:center;justify-content:center}
+.lf-toggle{display:none;background:var(--lf-secondary);border:none;border-radius:13px;color:var(--lf-brand)}
+.lf-overview{max-width:1250px;margin:auto;padding:clamp(8px,2vw,28px)}
+.lf-overview .intro{background:linear-gradient(118deg,#351069,#6625c5,#9664ed);background-size:170% 170%;animation:lf-hue 14s ease infinite alternate;color:white;padding:clamp(21px,4vw,42px);border-radius:23px}
+.lf-overview .intro small{color:#e9ddff}
+.lf-overview .intro p{margin:0;max-width:48em;line-height:1.5}
+.lf-overview .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:16px;margin:18px auto}
+.lf-overview .tile{display:flex;flex-direction:column;justify-content:space-between;gap:20px;padding:22px;background:#fff;border:1px solid var(--lf-rule);border-radius:20px;transition:transform .24s,box-shadow .24s;animation:lf-in .5s var(--lf-ease)}
+.lf-overview .tile:hover{transform:translateY(-3px);box-shadow:0 15px 24px #49208312}
+.lf-overview .tile strong{color:#30174e;font-size:clamp(22px,3vw,32px);overflow-wrap:anywhere;letter-spacing:-.04em}
+.lf-overview .lf-card{max-width:none;margin:16px 0}
+.lf-overview .lf-item{display:flex;gap:12px;justify-content:space-between;align-items:center;border-bottom:1px solid var(--lf-rule);padding:13px 0}
+.lf-overview .lf-item span{color:#564968;text-align:right}
+.lf-overview .lf-item:last-child{border:0}
+.lf-admin .sidebar{z-index:5001;max-width:calc(100vw - 52px)}
+.lf-admin .mobile-toggle{z-index:5003;background:#fff;color:var(--lf-brand);box-shadow:0 5px 24px #36196921}
+.lf-admin .page-content-wrapper{min-width:0}
+.lf-admin .nav-links{overflow-y:auto;overscroll-behavior:contain}
+.lf-admin .sidebar-brand{flex-shrink:0}
+.lf-admin .nav-link span{overflow-wrap:anywhere}
+.lf-admin .sidebar .nav-item{opacity:1}
+.lf-admin-shade{display:none}
+.lf-home .lf-card{max-width:455px;position:relative;font-family:Inter,system-ui,sans-serif;min-height:300px}
+.lf-home-list{display:flex;align-items:center;justify-content:space-between;padding:16px 0;gap:14px;border-bottom:1px solid var(--lf-rule);font-size:14px}
+.lf-home-list b{color:var(--lf-brand);white-space:nowrap}
+.lf-home .lf-card h2{margin:10px 0 18px;font-size:26px;letter-spacing:-.05em}
+.lf-home .lf-card small{font-size:11px}
+.drawer-panel{max-width:calc(100vw - 14px);overscroll-behavior:contain}
+.drawer-panel .drawer-scroll-area{min-height:0;overflow-y:auto}
+.btn-submit-ios:disabled{opacity:.65;cursor:progress}
+@keyframes lf-in{from{opacity:.12;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes lf-hue{to{background-position:100% 100%}}
+@media(max-width:1024px){
+ .lf-public-bar{gap:10px;padding:10px 14px;min-height:66px}
+ .lf-public-bar img{max-width:clamp(94px,32vw,150px)}
+ .lf-public-nav .lf-button{padding:10px 16px;font-size:14px}
+ .lf-toggle{display:flex}
+ .lf-public-links{display:none}
+ .lf-public-links.is-open{display:grid;position:absolute;top:100%;left:10px;right:10px;border:1px solid var(--lf-rule);border-radius:18px;gap:0;padding:10px;background:white;box-shadow:0 25px 50px #2e114129;max-height:75dvh;overflow:auto;animation:lf-in .26s var(--lf-ease)}
+ .lf-public-links a{padding:15px 12px}
+ .lf-admin .sidebar{position:fixed;left:0;top:0;transform:translateX(-110%);height:100dvh;visibility:hidden}
+ .lf-admin .sidebar.show{visibility:visible;transform:none}
+ .lf-admin .mobile-toggle{display:flex;position:fixed;top:10px;right:10px}
+ .lf-admin .main-content,.lf-admin .main-wrapper,.lf-admin .page-content-wrapper{width:100%;margin-left:0;max-width:100%;box-sizing:border-box}
+ .lf-admin .page-content-wrapper{padding:69px 14px 28px}
+ .lf-admin-shade.active{display:block;position:fixed;inset:0;z-index:5000;background:rgba(29,7,62,.37);backdrop-filter:blur(3px)}
+ .lf-admin .table-responsive,.lf-admin .table-wrapper,.lf-admin .table-container{max-width:100%;overflow-x:auto}
+}
+@media(max-width:992px){
+ body .neo-capsule{max-width:calc(100vw - 20px)!important;width:calc(100vw - 20px)!important;padding-inline:12px!important;z-index:9000}
+ .neo-capsule .nav-inner{min-width:0;justify-content:space-between;width:100%}
+ .neo-capsule .nav-right{gap:3px;margin-left:auto;display:flex;align-items:center;flex-shrink:0}
+ .neo-capsule img:not(.flag-img){max-width:30vw;max-height:40px;object-fit:contain}
+ .neo-capsule .hamburger{display:flex!important;flex-shrink:0;padding:6px;align-items:center;justify-content:center}
+ .neo-capsule .hamburger .bar{display:block;background:#56219b;height:2px;width:22px;border-radius:3px}
+ .neo-capsule .desk-menu{display:none!important}
+ .neo-capsule .logo-area{max-width:35vw;overflow:hidden;min-width:0}
+ .lf-admin input,.lf-access input,.form-input-ios{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}

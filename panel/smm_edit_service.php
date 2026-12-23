@@ -67,10 +67,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try {
                 $stmt = $db->prepare("
                     UPDATE smm_services SET 
-                    name = ?, category = ?, service_rate = ?, description = ?, is_active = ?
+                    name = ?, category = ?, service_rate = ?, description = ?, is_active = ?, owner_disabled = ?
                     WHERE id = ?
                 ");
-                $stmt->execute([$new_name, $new_category, $new_service_rate, $new_description, $new_is_active, $id]);
+                $stmt->execute([$new_name, $new_category, $new_service_rate, $new_description, $new_is_active, 1-$new_is_active, $id]);
                 $message = "Service updated successfully! 🚀";
                 
                 // Updated data ko refresh karein

@@ -18,7 +18,7 @@ define('GOOGLE_CLIENT_SECRET', $GLOBALS['settings']['google_client_secret'] ?? '
 $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http";
 $host = $_SERVER['HTTP_HOST'];
 // Assumes file is in root. Adjust if needed.
-define('GOOGLE_REDIRECT_URL', $protocol . "://" . $host . "/google_callback.php");
+define('GOOGLE_REDIRECT_URL', rtrim(SITE_URL,'/') . '/google_callback.php');
 
 // 3. Generate Login URL
 function getGoogleLoginUrl() {

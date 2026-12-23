@@ -11,72 +11,13 @@ $success = '';
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
     $order_id = (int)$_POST['order_id'];
     
+    require_once __DIR__.'/../includes/fulfilment.php';
     try {
-        // 1. FETCH ORDER DETAILS
-        $stmt = $db->prepare("
-            SELECT o.*, s.service_id as provider_service_id, p.api_url, p.api_key, p.id as provider_id
-            FROM smm_orders o
-            JOIN smm_services s ON o.service_id = s.id
-            LEFT JOIN smm_providers p ON s.provider_id = p.id
-            WHERE o.id = ?
-        ");
-        $stmt->execute([$order_id]);
-        $order = $stmt->fetch();
-
-        if (!$order) { throw new Exception("Order not found."); }
-
-        // --- A. RESEND ORDER (The Fixer) ---
-        if ($_POST['action'] == 'resend_order') {
-            if (empty($order['api_url']) || empty($order['api_key'])) {
-                throw new Exception("Provider missing or invalid.");
-            }
-
-            // Call API
-            $api = new SmmApi($order['api_url'], $order['api_key']);
-            $api_result = $api->placeOrder($order['provider_service_id'], $order['link'], $order['quantity']);
-
-            if (isset($api_result['order'])) {
-                // Success: Update DB
-                $stmt = $db->prepare("UPDATE smm_orders SET status = 'pending', provider_order_id = ?, api_error = NULL WHERE id = ?");
-                $stmt->execute([$api_result['order'], $order_id]);
-                $success = "✅ Order #$order_id resent successfully! New ID: " . $api_result['order'];
-            } else {
-                // Fail: Log Error
-                $err_msg = $api_result['error'] ?? 'Unknown API Error';
-                $stmt = $db->prepare("UPDATE smm_orders SET status = 'cancelled', api_error = ? WHERE id = ?");
-                $stmt->execute([$err_msg, $order_id]);
-                $error = "❌ Resend Failed: " . $err_msg;
-            }
-        }
-
-        // --- B. REFUND USER (Cancel + Money Back) ---
-        elseif ($_POST['action'] == 'refund_order') {
-            if ($order['status'] != 'cancelled' && $order['status'] != 'refunded') {
-                $db->beginTransaction();
-                $db->prepare("UPDATE smm_orders SET status = 'refunded', api_error = 'Manually Refunded' WHERE id = ?")->execute([$order_id]);
-                $wallet->addCredit($order['user_id'], (float)$order['charge'], 'refund', $order_id, "Refund: Order #$order_id");
-                $db->commit();
-                $success = "💸 Order #$order_id cancelled & refunded.";
-            } else {
-                $error = "Order already cancelled/refunded.";
-            }
-        }
-
-        // --- C. CANCEL NO REFUND (Admin Power) ---
-        elseif ($_POST['action'] == 'cancel_no_refund') {
-            $db->prepare("UPDATE smm_orders SET status = 'cancelled', api_error = 'Cancelled by Admin (No Refund)' WHERE id = ?")->execute([$order_id]);
-            $success = "⛔ Order #$order_id cancelled (No Refund given).";
-        }
-
-        // --- D. FORCE COMPLETE ---
-        elseif ($_POST['action'] == 'force_complete') {
-            $db->prepare("UPDATE smm_orders SET status = 'completed', api_error = NULL WHERE id = ?")->execute([$order_id]);
-            $success = "✅ Order #$order_id marked as Completed.";
-        }
-
-    } catch (Exception $e) {
-        if ($db->inTransaction()) $db->rollBack();
-        $error = "Error: " . $e->getMessage();
+        $cap=in_array($_POST['action'],['refund_order','cancel_no_refund'],true)?'cancel_orders':'edit_orders';
+        if (!hasPermission($cap) || !verifyCsrfToken($_POST['csrf_token']??'')) throw new DomainException('Access denied or form expired.');
+        $success=lfAdminOrder($db,$order_id,$_POST['action'],trim($_POST['remote']??''));
+    } catch (Throwable $e) {
+        $error=$e instanceof DomainException?$e->getMessage():'Order change could not be confirmed.';
     }
 }
 
@@ -84,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
 try {
     $stats = [
         'total' => $db->query("SELECT COUNT(*) FROM smm_orders")->fetchColumn(),
-        'profit' => $db->query("SELECT SUM(charge) - SUM(cost) FROM smm_orders WHERE status!='cancelled'")->fetchColumn(),
+        'profit' => $db->query("SELECT SUM(charge-COALESCE(refund_paid,0)-cost) FROM smm_orders WHERE status IN ('completed','partial')")->fetchColumn(),
         'failed' => $db->query("SELECT COUNT(*) FROM smm_orders WHERE status IN ('cancelled', 'fail')")->fetchColumn(),
         'active' => $db->query("SELECT COUNT(*) FROM smm_orders WHERE status IN ('pending', 'in_progress', 'processing')")->fetchColumn(),
         'partial' => $db->query("SELECT COUNT(*) FROM smm_orders WHERE status IN ('partial', 'refunded')")->fetchColumn()
@@ -120,7 +61,7 @@ $sql = "
     FROM smm_orders o
     JOIN users u ON o.user_id = u.id
     JOIN smm_services s ON o.service_id = s.id
-    LEFT JOIN smm_providers p ON s.provider_id = p.id
+    LEFT JOIN smm_providers p ON COALESCE(NULLIF(o.provider_id,0),s.provider_id) = p.id
     $where_sql
     ORDER BY o.created_at DESC
     LIMIT $limit OFFSET $offset
@@ -525,10 +466,19 @@ $total_pages = ceil($total_rows / $limit);
                     </td>
 
                     <td>
+                        <?php if($o['dispatch_state']==='review' && $o['status']==='pending'): ?>
+                        <form method="post"><input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
+                            <strong>Verify with provider before a refund</strong>
+                            <input type="hidden" name="action" value="confirm_remote">
+                            <input type="hidden" name="order_id" value="<?=(int)$o['id']?>">
+                            <input name="remote" placeholder="Confirmed provider ID" required maxlength="128">
+                            <button>Link order</button>
+                        </form>
+                        <?php endif; ?>
                         <div class="actions-flex">
-                            <button type="button" class="act-btn btn-resend" title="Resend Order" onclick="openConfirmModal('resend', <?php echo $o['id']; ?>)">
+                            <?php if($o['status']==='pending' && $o['dispatch_state']==='ready' && empty($o['provider_order_id'])): ?><button type="button" class="act-btn btn-resend" title="Resend Order" onclick="openConfirmModal('resend', <?php echo $o['id']; ?>)">
                                 <i class="fas fa-redo"></i>
-                            </button>
+                            </button><?php endif; ?>
 
                             <?php if(!in_array($o['status'], ['cancelled', 'refunded'])): ?>
                             <button type="button" class="act-btn btn-refund" title="Refund & Cancel" onclick="openConfirmModal('refund', <?php echo $o['id']; ?>)">
@@ -575,7 +525,7 @@ $total_pages = ceil($total_rows / $limit);
             <h2 class="modal-h2" id="modalTitle">Confirm Action</h2>
             <p class="modal-p" id="modalText">Are you sure you want to perform this action?</p>
             
-            <form method="POST" id="modalForm">
+            <form method="POST" id="modalForm"><input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
                 <input type="hidden" name="order_id" id="modalOrderId">
                 <input type="hidden" name="action" id="modalActionInput">
                 

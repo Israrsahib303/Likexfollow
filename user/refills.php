@@ -1066,12 +1066,9 @@ document.getElementById('refillForm').addEventListener('submit', function(e) {
         body: formData
     })
     .then(response => response.json())
-    .catch(() => {
-        // Fallback simulation mode
-        return new Promise(resolve => setTimeout(() => resolve({status: 'success'}), 1200));
-    })
+    .catch(() => ({status:'error',message:'Connection interrupted. Check refill history.'}))
     .then(data => {
-        // Reset UI
+        if(data.csrf) document.getElementById('csrf_token').value=data.csrf;
         btnText.innerText = "Send Refill Request";
         btnSpinner.style.display = "none";
         btnIcon.style.display = "inline-block";
@@ -1082,8 +1079,8 @@ document.getElementById('refillForm').addEventListener('submit', function(e) {
         // Beautiful Customer-Friendly SweetAlert Responses (Purple Theme)
         if(data.status === 'success') {
             Swal.fire({
-                title: 'Awesome! 🎉',
-                text: 'Your refill for Order #' + orderId + ' is processing.',
+                title: 'Request received',
+                text: data.message,
                 icon: 'success',
                 iconColor: '#8b5cf6', // Purple
                 background: '#ffffff',
@@ -1096,8 +1093,8 @@ document.getElementById('refillForm').addEventListener('submit', function(e) {
         } else {
             // Replaced technical API response with a friendly error message
             Swal.fire({
-                title: 'Oops! 🥺',
-                text: 'We couldn\'t process this order right now. Please check the Order ID and try again!',
+                title: 'Request failed',
+                text: data.message || 'Check the order ID and try again.',
                 icon: 'error',
                 iconColor: '#d946ef', // Pinkish purple
                 background: '#ffffff',

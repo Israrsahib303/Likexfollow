@@ -17,7 +17,8 @@ try {
 <script>
 document.addEventListener("DOMContentLoaded", function() {
     
-    const driver = window.driver.js.driver;
+    const driver = window.driver?.js?.driver;
+    if (!driver) return;
     const path = window.location.pathname;
     
     // --- THEME CONFIG ---

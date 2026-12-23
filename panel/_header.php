@@ -1,6 +1,6 @@
 <?php
 // --- 1. CORE HELPERS & SESSION ---
-if (!defined('SITE_URL')) {
+if (!function_exists('isAdmin')) {
     require_once __DIR__ . '/../includes/helpers.php';
 }
 
@@ -61,10 +61,6 @@ if (isset($_SESSION['user_id'])) {
 // Helper Function: Check if user has specific permission OR is Super Admin
 function checkMenuPerm($permKey, $admin_perms, $is_super_admin) {
     if ($is_super_admin) return true; // Super admin sees all
-    if (in_array('seo_full_access', $admin_perms)) {
-         // If they have the SEO Master Switch, they only see SEO stuff (Unless explicitly granted other perms)
-         // But we check specific keys below.
-    }
     return in_array($permKey, $admin_perms);
 }
 
@@ -84,8 +80,8 @@ function checkCategoryVisible($categoryName, $admin_perms, $is_super_admin) {
             return checkMenuPerm('view_users', $admin_perms, $is_super_admin) || checkMenuPerm('add_balance', $admin_perms, $is_super_admin);
         case 'Marketing Tools':
             return checkMenuPerm('manage_seo', $admin_perms, $is_super_admin) || checkMenuPerm('view_users', $admin_perms, $is_super_admin);
-        case 'Enterprise SEO':
-            return checkMenuPerm('seo_full_access', $admin_perms, $is_super_admin) || checkMenuPerm('manage_seo', $admin_perms, $is_super_admin) || checkMenuPerm('manage_blogs', $admin_perms, $is_super_admin) || checkMenuPerm('semrush_tools', $admin_perms, $is_super_admin);
+        case 'Publishing':
+            return (bool)array_intersect(['seo_full_access','manage_site_seo','manage_blogs','manage_seo'], $admin_perms);
         case 'Site Content':
             return checkMenuPerm('manage_blogs', $admin_perms, $is_super_admin) || checkMenuPerm('access_settings', $admin_perms, $is_super_admin);
         case 'System Core':
@@ -180,34 +176,11 @@ $raw_master_menu = [
         ]
     ],
     [
-        'label' => 'Enterprise SEO',
-        'link' => '#',
-        'icon' => 'fa-chart-line',
-        'color' => '#8b5cf6', 
+        'label' => 'Publishing',
+        'link' => '#', 'icon' => 'fa-pen', 'color' => '#7545c1',
         'children' => [
-            ['label' => 'SEO Dashboard', 'link' => 'semrush_dashboard.php', 'icon' => 'fa-satellite-dish'],
-            // --- ✨ NEW SEO BLOG OPTIONS ✨ ---
-            ['label' => 'AI Prompt Builder', 'link' => 'semrush_prompt_builder.php', 'icon' => 'fa-magic'],
-            ['label' => 'Blog Manager', 'link' => 'seo_blog_manager.php', 'icon' => 'fa-blog'],
-            // ---------------------------------
-            ['label' => 'Master Importer', 'link' => 'semrush_importer.php', 'icon' => 'fa-cloud-upload-alt'],
-            ['label' => 'Site Audit', 'link' => 'semrush_site_audit.php', 'icon' => 'fa-stethoscope'],
-            ['label' => 'Log Analyzer', 'link' => 'semrush_log_analyzer.php', 'icon' => 'fa-spider'],
-            ['label' => 'On-Page Checker', 'link' => 'semrush_onpage_checker.php', 'icon' => 'fa-file-alt'],
-            ['label' => 'Rank Tracker', 'link' => 'semrush_rank_tracker.php', 'icon' => 'fa-trophy'],
-            ['label' => 'SERP Sensor', 'link' => 'semrush_sensor.php', 'icon' => 'fa-heartbeat'],
-            ['label' => 'Traffic Insights', 'link' => 'semrush_traffic_insights.php', 'icon' => 'fa-funnel-dollar'],
-            ['label' => 'Competitor Spy', 'link' => 'semrush_competitors.php', 'icon' => 'fa-user-secret'],
-            ['label' => 'Top Pages Sniper', 'link' => 'semrush_competitor_pages.php', 'icon' => 'fa-crosshairs'],
-            ['label' => 'Gap Sniper', 'link' => 'semrush_gaps.php', 'icon' => 'fa-compress-arrows-alt'],
-            ['label' => 'Keyword Vault', 'link' => 'semrush_keyword_magic.php', 'icon' => 'fa-magic'],
-            ['label' => 'Strategy Builder', 'link' => 'semrush_strategy_builder.php', 'icon' => 'fa-sitemap'],
-            ['label' => 'Topic Research', 'link' => 'semrush_topic_research.php', 'icon' => 'fa-lightbulb'],
-            ['label' => 'Writing Assistant', 'link' => 'semrush_writing_assistant.php', 'icon' => 'fa-feather-alt'],
-            ['label' => 'Backlinks Center', 'link' => 'semrush_backlinks.php', 'icon' => 'fa-link'],
-            ['label' => 'Backlink Audit', 'link' => 'semrush_backlink_audit.php', 'icon' => 'fa-biohazard'],
-            ['label' => 'Outreach CRM', 'link' => 'semrush_link_building.php', 'icon' => 'fa-handshake'],
-            ['label' => 'Expert Workspace', 'link' => 'expert_seo_workspace.php', 'icon' => 'fa-user-tie'],
+            ['label' => 'Blog Manager', 'link' => 'blog_manager.php', 'icon' => 'fa-blog'],
+            ['label' => 'Page metadata', 'link' => 'site_seo.php', 'icon' => 'fa-heading'],
             ['label' => 'AI Engine', 'link' => 'ai_manager.php', 'icon' => 'fa-brain']
         ]
     ],
@@ -233,6 +206,7 @@ $raw_master_menu = [
             ['label' => 'Main Settings', 'link' => 'settings.php', 'icon' => 'fa-sliders-h'],
             ['label' => 'System Controls', 'link' => 'system_controls.php', 'icon' => 'fa-microchip'],
             ['label' => 'Google Config', 'link' => 'google_settings.php', 'icon' => 'fa-google'],
+            ['label' => 'Login security', 'link' => 'security.php', 'icon' => 'fa-lock'],
             ['label' => 'VPN Security', 'link' => 'vpn_settings.php', 'icon' => 'fa-shield-alt'],
             ['label' => 'Secure Vault', 'link' => 'secure_vault.php', 'icon' => 'fa-key']
         ]
@@ -399,12 +373,14 @@ foreach ($raw_master_menu as $menu) {
             .page-content-wrapper { padding: 15px; padding-top: 70px; } 
         }
     </style>
+<link rel="stylesheet" href="<?=sanitize(SITE_URL)?>/assets/css/lf.css?v=1">
+    <script defer src="<?=sanitize(SITE_URL)?>/assets/js/lf.js?v=1"></script>
 </head>
-<body>
+<body class="lf-admin">
 
-    <button class="mobile-toggle" onclick="document.querySelector('.sidebar').classList.toggle('show')"><i class="fas fa-bars"></i></button>
+    <button type="button" class="mobile-toggle" aria-expanded="false" aria-controls="lf-sidebar" aria-label="Admin menu"><svg viewBox="0 0 24 24" width="23" height="23"><path d="M3 6H21 M3 12H21 M3 18H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 
-    <div class="sidebar">
+    <div class="lf-admin-shade"></div><div class="sidebar" id="lf-sidebar">
         <div class="sidebar-brand">
             <div style="width:38px; height:38px; background:var(--primary-color); border-radius:10px; display:flex; align-items:center; justify-content:center; color:white; font-size:1.2rem; box-shadow: 0 4px 10px rgba(79,70,229,0.3);">
                 <i class="fas fa-bolt"></i>

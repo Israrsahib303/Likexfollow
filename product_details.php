@@ -40,7 +40,7 @@ try {
     } catch (Exception $ex) {}
 }
 
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE STARTS ---
+// --- 🚀 Page metadata STARTS ---
 global $db;
 $current_public_page = basename($_SERVER['PHP_SELF']);
 $current_url = $_SERVER['REQUEST_URI'];
@@ -65,11 +65,9 @@ if (isset($db)) {
             if (!empty($seo_data['meta_keywords'])) $seo_kws = $seo_data['meta_keywords'];
         }
         
-        $log_stmt = $db->prepare("INSERT IGNORE INTO semrush_server_logs (ip_address, crawl_url, status_code, user_agent, crawl_date) VALUES (?, ?, ?, ?, ?)");
-        $log_stmt->execute([$user_ip, $current_url, 200, $user_agent, date('Y-m-d H:i:s')]);
     } catch (PDOException $e) {}
 }
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE ENDS ---
+// --- 🚀 Page metadata ENDS ---
 
 $user_id = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
 

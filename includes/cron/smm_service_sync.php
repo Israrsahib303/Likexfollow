@@ -208,7 +208,7 @@ try {
 
                 // 🚀 FIXED: Removed `name=?` and `category=?` from this query!
                 // Ab tumhari set ki hui category aur name safe rahenge!
-                $sql = "UPDATE smm_services SET base_price=?, service_rate=?, min=?, max=?, avg_time=?, description=?, has_refill=?, has_cancel=?, service_type=?, dripfeed=?, is_active=1 WHERE id=?";
+                $sql = "UPDATE smm_services SET base_price=?, service_rate=?, min=?, max=?, avg_time=?, description=?, has_refill=?, has_cancel=?, service_type=?, dripfeed=?, is_active=IF(owner_disabled=1,0,1) WHERE id=?";
                 $db->prepare($sql)->execute([
                     $base_price_pkr, $selling_price, $min, $max, 
                     $final_avg, $final_desc, $final_refill, $final_cancel, 
@@ -233,25 +233,11 @@ try {
             }
         }
 
-        // Handle Removed Services (Disable local services not in API)
-        if (!empty($seen_ids)) {
-            $in = implode(',', array_fill(0, count($seen_ids), '?'));
-            $params = array_merge([$provider['id']], $seen_ids);
-            
-            // Identify Removed
-            $to_remove = $db->prepare("SELECT id, name, category, service_rate FROM smm_services WHERE provider_id=? AND is_active=1 AND manually_deleted=0 AND service_id NOT IN ($in)");
-            $to_remove->execute($params);
-            $removed_list = $to_remove->fetchAll();
-            
-            $rem_count += count($removed_list);
-
-            foreach ($removed_list as $rm) {
-                $db->prepare("INSERT INTO service_updates (service_id, service_name, category_name, rate, type) VALUES (?, ?, ?, ?, 'removed')")
-                   ->execute([$rm['id'], $rm['name'], $rm['category'], $rm['service_rate']]);
-            }
-
-            // Disable Them
-            $db->prepare("UPDATE smm_services SET is_active=0 WHERE provider_id=? AND manually_deleted=0 AND service_id NOT IN ($in)")->execute($params);
+        // A v2 response does not guarantee a complete snapshot. Never delist by absence.
+        if ($seen_ids) {
+            $mask=implode(',',array_fill(0,count($seen_ids),'?'));
+            $db->prepare("UPDATE smm_services SET last_synced_at=NOW() WHERE provider_id=? AND service_id IN ($mask)")
+                ->execute(array_merge([$provider['id']],$seen_ids));
         }
 
         // Update Categories Table

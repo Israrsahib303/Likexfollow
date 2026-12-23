@@ -46,7 +46,7 @@ try {
         throw new Exception("Database not connected.");
     }
 
-    $stmt = $db->prepare("SELECT * FROM promo_codes WHERE code = ? AND is_active = 1");
+    $stmt = $db->prepare("SELECT * FROM promo_codes WHERE code = ? AND is_active = 1 AND (expires_at IS NULL OR expires_at>NOW())");
     $stmt->execute([$code]);
     $promo = $stmt->fetch(PDO::FETCH_ASSOC);
 

@@ -1,0 +1,77 @@
+<?php
+// Restartable DDL for clean installs and existing Likexfollow databases.
+function lfUpgrade(PDO $db, bool $fresh = false): void
+{
+    if (!$db->query("SELECT GET_LOCK(CONCAT('lf-migrate-',MD5(DATABASE())),5)")->fetchColumn()) {
+        throw new RuntimeException('Another upgrade is running.');
+    }
+    try {
+        $db->exec('SET FOREIGN_KEY_CHECKS=0');
+        try {
+            foreach (explode(';',require __DIR__.'/schema.php') as $sql) {
+                if (trim($sql) !== '') $db->exec($sql);
+            }
+        } finally { $db->exec('SET FOREIGN_KEY_CHECKS=1'); }
+        $defs = [
+            'smm_orders'=>[
+                'provider_id'=>'INT DEFAULT 0','cost'=>'DECIMAL(15,4) DEFAULT 0','api_error'=>'TEXT',
+                'service_name'=>'VARCHAR(255)','comments'=>'TEXT','last_refill_request_at'=>'DATETIME',
+                'remote_service'=>'VARCHAR(100)','dispatch_state'=>"VARCHAR(16) NOT NULL DEFAULT 'ready'",
+                'next_check_at'=>'DATETIME','refund_paid'=>'DECIMAL(15,2) DEFAULT NULL',
+                'request_key'=>'CHAR(64) CHARACTER SET ascii','request_digest'=>'CHAR(64)',
+                'runs'=>'INT NOT NULL DEFAULT 1','interval_minutes'=>'INT DEFAULT NULL',
+                'completed_at'=>'DATETIME','cost_locked'=>'TINYINT DEFAULT 0'
+            ],
+            'smm_services'=>['owner_disabled'=>'TINYINT NOT NULL DEFAULT 0'],
+            'site_seo'=>['page_url'=>'VARCHAR(255)'],
+            'payments'=>['promo_id'=>'INT','bonus_amount'=>'DECIMAL(12,2) NOT NULL DEFAULT 0'],
+            'promo_codes'=>['expires_at'=>'DATETIME'],
+            'products'=>['cost_price'=>'DECIMAL(15,2) DEFAULT 0'],
+            'settings'=>['child_panel_price'=>'DECIMAL(12,2) DEFAULT NULL','rental_panel_price'=>'DECIMAL(12,2) DEFAULT NULL']
+        ];
+        foreach ($defs as $table=>$columns) {
+            $known = $db->query("SHOW COLUMNS FROM $table")->fetchAll(PDO::FETCH_COLUMN);
+            $ops = [];
+            foreach ($columns as $name=>$type) {
+                if (!in_array($name,$known,true)) $ops[] = "ADD COLUMN $name $type";
+            }
+            if ($ops) $db->exec("ALTER TABLE $table ".implode(', ',$ops));
+            if ($table==='smm_services' && !in_array('owner_disabled',$known,true)) {
+                $db->exec('UPDATE smm_services SET owner_disabled=1 WHERE is_active=0');
+            }
+        }
+        $remoteType=$db->query("SHOW COLUMNS FROM smm_orders LIKE 'provider_order_id'")->fetch(PDO::FETCH_ASSOC);
+        if ($remoteType && str_contains(strtolower($remoteType['Type']),'int')) {
+            $db->exec('ALTER TABLE smm_orders MODIFY provider_order_id VARCHAR(128) DEFAULT NULL');
+        }
+        $keys=$db->query('SHOW INDEX FROM smm_orders')->fetchAll(PDO::FETCH_COLUMN,2);
+        if (!in_array('lf_request',$keys,true)) $db->exec('ALTER TABLE smm_orders ADD UNIQUE KEY lf_request(user_id,request_key)');
+        if (!in_array('lf_queue',$keys,true)) $db->exec('ALTER TABLE smm_orders ADD KEY lf_queue(status,dispatch_state,next_check_at,id)');
+        // Never infer a previous refund or change a legacy balance.
+        $db->exec("UPDATE smm_orders SET dispatch_state='review', api_error='Confirm previous provider acceptance' WHERE status='pending' AND COALESCE(provider_order_id,'') NOT IN ('','0') AND dispatch_state='ready'");
+        $db->exec("UPDATE site_seo SET page_url=CONCAT('/',page_name) WHERE page_url IS NULL AND page_name LIKE '%.php'");
+        foreach ([
+            "lf_deposit_refs (method VARCHAR(100), txn VARCHAR(255), payment_id INT, PRIMARY KEY(method,txn))",
+            "lf_runs (job VARCHAR(60) PRIMARY KEY, started_at DATETIME, finished_at DATETIME, succeeded_at DATETIME, result VARCHAR(24), detail VARCHAR(255))",
+            "lf_adjustments (id INT AUTO_INCREMENT PRIMARY KEY, admin_id INT, user_id INT, amount DECIMAL(12,2), created_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
+            "refill_requests (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, order_id VARCHAR(255) NOT NULL, provider_id INT DEFAULT 0, api_order_id VARCHAR(255), refill_type VARCHAR(20) DEFAULT 'manual', status VARCHAR(50) DEFAULT 'Pending', api_response TEXT, date TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX(order_id,user_id))",
+            "seo_blog_categories (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255) NOT NULL, slug VARCHAR(255) UNIQUE NOT NULL)",
+            "seo_blogs (id INT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, slug VARCHAR(255) UNIQUE NOT NULL, category_id INT DEFAULT 0, content LONGTEXT, meta_title VARCHAR(255), meta_description VARCHAR(500), primary_keyword VARCHAR(255), lsi_keywords TEXT, featured_image VARCHAR(255), views INT DEFAULT 0, status INT DEFAULT 1, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
+            "panel_rentals (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, panel_type VARCHAR(50), domain VARCHAR(255), admin_user VARCHAR(100), admin_pass VARCHAR(255), currency VARCHAR(10), price_per_month DECIMAL(12,2), status VARCHAR(30) DEFAULT 'Pending', expiry_date DATETIME, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        ] as $definition) {
+            $db->exec("CREATE TABLE IF NOT EXISTS $definition ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        }
+        $db->exec("INSERT IGNORE INTO seo_blog_categories(name,slug) VALUES('Updates','updates')");
+        if ($fresh) {
+            $stmt = $db->prepare('INSERT IGNORE INTO settings(setting_key,setting_value) VALUES (?,?)');
+            foreach (['site_name'=>'LikexFollow','currency_symbol'=>'PKR','google_login'=>'0','google_client_id'=>'','google_client_secret'=>'','security_login_alert'=>'0','security_ip_lock'=>'1'] as $k=>$v) $stmt->execute([$k,$v]);
+            if (!$db->query('SELECT COUNT(*) FROM navigation')->fetchColumn()) {
+                $stmt=$db->prepare('INSERT INTO navigation(label,link,icon,sort_order) VALUES (?,?,?,?)');
+                $i=0;
+                foreach (['Dashboard'=>['index','house'],'New Order'=>['smm_order','cart-plus'],'Orders'=>['smm_history','clock'],'Add Funds'=>['add-funds','wallet'],'Mass Order'=>['mass_order','layer-group'],'Support'=>['tickets','headset'],'Profile'=>['profile','user']] as $label=>[$file,$icon]) {
+                    $stmt->execute([$label,$file.'.php','fa-solid fa-'.$icon,++$i]);
+                }
+            }
+        }
+    } finally { $db->query("SELECT RELEASE_LOCK(CONCAT('lf-migrate-',MD5(DATABASE())))"); }
+}

@@ -25,9 +25,9 @@ class SmmApi
         curl_setopt($ch, CURLOPT_POST, 1);
         curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post_data));
         curl_setopt($ch, CURLOPT_USERAGENT, 'SubHub-SMM-Script');
-        curl_setopt($ch, CURLOPT_TIMEOUT, 60); 
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false); 
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 18); 
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true); 
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
         
         $response = curl_exec($ch);
         $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -35,13 +35,13 @@ class SmmApi
         if (curl_errno($ch)) {
             $error_msg = curl_error($ch);
             curl_close($ch);
-            return json_encode(['error' => 'cURL Error: ' . $error_msg]);
+            return json_encode(['uncertain'=>true,'error' => 'cURL Error: ' . $error_msg]);
         }
         
         curl_close($ch);
 
         if ($http_code != 200) {
-             return json_encode(['error' => 'API returned HTTP code ' . $http_code]);
+             return json_encode(['uncertain'=>true,'error' => 'API returned HTTP code ' . $http_code]);
         }
         
         return $response;
@@ -56,6 +56,11 @@ class SmmApi
             return ['success' => false, 'error' => 'Failed to decode API response.', 'response' => $response];
         }
         
+        if (!$data || !array_is_list($data)) return ['success'=>false,'error'=>'No complete catalog returned.'];
+        foreach ($data as $service) {
+            if (!is_array($service) || !isset($service['service'],$service['name'],$service['category'],$service['min'],$service['max'],$service['rate']) ||
+                !is_numeric($service['rate']) || (int)$service['service']<=0) return ['success'=>false,'error'=>'Incomplete catalog.'];
+        }
         return ['success' => true, 'services' => $data];
     }
     
@@ -107,7 +112,9 @@ class SmmApi
             return ['success' => true, 'order' => $order_id, 'provider_order_id' => $order_id];
         }
         
-        return ['success' => false, 'error' => $data['error'] ?? 'Failed to place order'];
+        $reason=(string)($data['error']??'');
+        $definite=empty($data['uncertain']) && preg_match('/^(invalid (service|link|quantity)|service not found|incorrect service|insufficient funds|not enough funds|quantity less than minimum)/i',$reason);
+        return ['success'=>false,'rejected'=>(bool)$definite,'error'=>$reason?:'Unknown submission result'];
     }
 
     public function getOrderStatus($provider_order_id)
@@ -127,13 +134,22 @@ class SmmApi
         $response = $this->connect('refill', ['order' => $provider_order_id]);
         $data = json_decode($response, true);
 
-        if (isset($data['refill']) || (isset($data['status']) && $data['status'] == 'Success')) {
-            return ['success' => true, 'refill_id' => $data['refill'] ?? 'OK'];
+        if (isset($data['refill']) || isset($data['refill_id']) || (isset($data['status']) && $data['status'] == 'Success')) {
+            return ['success' => true, 'refill_id' => $data['refill'] ?? $data['refill_id'] ?? 'OK'];
         }
         
         return ['success' => false, 'error' => $data['error'] ?? 'Refill failed'];
     }
     
+    public function refillStatus($remote) {
+        $result=json_decode($this->connect('refill_status',['refill'=>$remote]),true);
+        return match(strtolower($result['status']??'')) {
+            'completed','complete'=>'Completed',
+            'rejected','cancelled','canceled','error'=>'Rejected',
+            'pending','in progress','refilling'=>'Refilling',
+            default=>null
+        };
+    }
     public function cancelOrder($provider_order_id)
     {
         $response = $this->connect('cancel', ['order' => $provider_order_id]);

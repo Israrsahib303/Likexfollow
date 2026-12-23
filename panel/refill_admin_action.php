@@ -1,6 +1,9 @@
 <?php
 // Session start karna zaroori hai admin authentication ke liye
-session_start();
+require_once __DIR__.'/_auth_check.php';
+if (!verifyCsrfToken($_POST['csrf_token']??'')) {
+    echo json_encode(['status'=>'error','message'=>'Refresh the page.']); exit;
+}
 
 // Header set kar rahe hain taake output JSON format mein jaye (SweetAlert2 ko yahi format chahiye hota hai)
 header('Content-Type: application/json');
@@ -45,10 +48,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // 3. (Optional & Advanced) Activity Log - Agar aapke panel mein admin_logs ki table hai toh log ban jaye
         try {
-            $admin_id = $_SESSION['admin_id'] ?? 1; // Default admin ID
+            $admin_id = $_SESSION['user_id']; // Default admin ID
             $log_msg = "Admin updated Refill Request #{$refill_id} to {$status}";
             // Agar table nahi hogi toh error nahi aayega, chupke se skip ho jayega (Silent Try-Catch)
-            $db->prepare("INSERT INTO admin_logs (admin_id, action, created_at) VALUES (?, ?, NOW())")->execute([$admin_id, $log_msg]);
+            $db->prepare("INSERT INTO admin_logs (admin_id,action_type,description,ip_address,created_at) VALUES (?,'refill',?,?,NOW())")->execute([$admin_id,$log_msg,$_SERVER["REMOTE_ADDR"]??""]);
         } catch (Exception $e) {
             // Ignore silently if logs table doesn't exist
         }

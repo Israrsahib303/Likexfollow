@@ -23,7 +23,7 @@ function getCatIcon($name) {
     foreach ($apps as $app) {
         if (stripos($name, $app) !== false) return "../assets/img/icons/$app.png";
     }
-    return "../assets/img/icons/smm.png"; 
+    return "../assets/img/icons/smm.jpg"; 
 }
 
 // --- 3. FETCH UPDATES ---
@@ -200,7 +200,7 @@ body { background: var(--bg); color: #1e293b; font-family: 'Outfit', sans-serif;
             $timeAgo = time_elapsed_string($u['created_at']);
         ?>
         <div class="update-card <?= $typeClass ?>">
-            <img src="<?= $iconPath ?>" class="platform-icon" onerror="this.src='../assets/img/icons/smm.png'">
+            <img src="<?= $iconPath ?>" class="platform-icon" onerror="this.src='../assets/img/icons/smm.jpg'">
             
             <div class="content">
                 <span class="badge-label <?= $badgeClass ?>"><?= $badgeText ?></span>

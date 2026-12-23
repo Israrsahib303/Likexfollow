@@ -44,15 +44,12 @@ try {
     $db->query("UPDATE seo_blogs SET views = views + 1 WHERE id = " . (int)$blog['id']);
 } catch(Exception $e) {}
 
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE STARTS ---
+// --- 🚀 Page metadata STARTS ---
 $current_url = (isset($_SERVER['HTTPS']) ? "https" : "http") . "://$_SERVER[HTTP_HOST]$_SERVER[REQUEST_URI]";
 $user_ip = $_SERVER['REMOTE_ADDR'] ?? 'Unknown';
 $user_agent = $_SERVER['HTTP_USER_AGENT'] ?? 'Unknown';
 
 try {
-    // SEMrush Bot & Traffic Logger
-    $log_stmt = $db->prepare("INSERT IGNORE INTO semrush_server_logs (ip_address, crawl_url, status_code, user_agent, crawl_date) VALUES (?, ?, ?, ?, ?)");
-    $log_stmt->execute([$user_ip, $current_url, 200, $user_agent, date('Y-m-d H:i:s')]);
 } catch (Exception $e) {}
 
 // Setup SEO Data for Injector (Checking if Expert Workspace has Override)
@@ -90,9 +87,8 @@ ob_start();
 include 'user/_header.php';
 $header_html = ob_get_clean();
 
-// 🚀 INTEGRATING BEAST SEO AUTO-INJECTOR 🚀
-if (file_exists(__DIR__ . '/seo_auto_injector.php')) {
-    require_once __DIR__ . '/seo_auto_injector.php';
+if (file_exists(__DIR__ . '/includes/meta.php')) {
+    require_once __DIR__ . '/includes/meta.php';
     
     // Remove old static tags
     $header_html = preg_replace('/<title>.*?<\/title>/i', '', $header_html);

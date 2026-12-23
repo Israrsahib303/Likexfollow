@@ -39,12 +39,12 @@ switch ($period) {
 // Cost = Provider ko jo diya (Agar 'cost' column 0 hai, toh live rate se estimate lagao)
 $smm_query = "
     SELECT 
-        COALESCE(SUM(o.charge),0) as revenue,
-        COALESCE(SUM(CASE WHEN o.cost > 0 THEN o.cost ELSE (s.base_price * (o.quantity/1000)) END),0) as cost,
+        COALESCE(SUM(o.charge-COALESCE(o.refund_paid,0)),0) as revenue,
+        COALESCE(SUM(o.cost),0) as cost,
         COUNT(o.id) as count
     FROM smm_orders o
     LEFT JOIN smm_services s ON o.service_id = s.id
-    WHERE o.status != 'canceled' AND o.status != 'refunded' $date_condition_smm
+    WHERE o.status IN ('completed','partial') $date_condition_smm
 ";
 $smm = $db->query($smm_query)->fetch();
 $smm_profit = $smm['revenue'] - $smm['cost'];
@@ -85,10 +85,10 @@ for ($i = 6; $i >= 0; $i--) {
     $dates[] = date('d M', strtotime($date));
     
     // Simple Daily Query (Optimized)
-    $day_smm = $db->query("SELECT SUM(charge) - SUM(cost) FROM smm_orders WHERE DATE(created_at) = '$date' AND status NOT IN ('canceled','refunded')")->fetchColumn();
+    $day_smm = $db->query("SELECT SUM(charge-COALESCE(refund_paid,0)-cost) FROM smm_orders WHERE DATE(created_at) = '$date' AND status IN ('completed','partial')")->fetchColumn();
     $day_store = $db->query("SELECT SUM(total_price) - SUM((SELECT cost_price FROM products WHERE id=orders.product_id)) FROM orders WHERE DATE(created_at) = '$date' AND status='completed'")->fetchColumn();
     
-    $profits[] = max(0, (float)$day_smm + (float)$day_store);
+    $profits[] = (float)$day_smm + (float)$day_store;
 }
 ?>
 
@@ -140,7 +140,7 @@ for ($i = 6; $i >= 0; $i--) {
     .hero-sub { font-size: 0.95rem; background: rgba(255,255,255,0.2); padding: 6px 15px; border-radius: 30px; display: inline-block; backdrop-filter: blur(5px); }
 
     /* BREAKDOWN GRID */
-    .split-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 25px; margin-bottom: 40px; }
+    .split-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,300px), 1fr)); gap: 25px; margin-bottom: 40px; }
     
     .profit-card {
         background: var(--card); border-radius: 16px; border: 1px solid #e2e8f0; padding: 25px;
@@ -166,7 +166,7 @@ for ($i = 6; $i >= 0; $i--) {
     .bg-sub { background: #fff7ed; color: #ea580c; }
     .bg-dl { background: #f0f9ff; color: #0284c7; }
 
-    @media(max-width: 768px) { .report-header { flex-direction: column; align-items: stretch; } .hero-value { font-size: 2.5rem; } }
+    @media(max-width: 768px) { .rh-title,.date-filter { min-width:0; max-width:100%; overflow-wrap:anywhere } .date-filter { flex-wrap:wrap; gap:5px } .report-header { padding: 16px; flex-direction: column; align-items: stretch; } .hero-value { font-size: 2.5rem; } }
 </style>
 
 <div style="max-width: 1200px; margin: 0 auto; padding: 20px;">
@@ -251,7 +251,18 @@ for ($i = 6; $i >= 0; $i--) {
 
 <script>
 const ctx = document.getElementById('profitTrend').getContext('2d');
-new Chart(ctx, {
+if (!window.Chart) {
+    const box=ctx.canvas.parentElement;
+    box.style.height='auto';
+    const table=document.createElement('table');
+    const dates=<?= json_encode($dates) ?>, profits=<?= json_encode($profits) ?>;
+    dates.forEach((date,i)=>{
+        const row=table.insertRow();
+        row.insertCell().textContent=date;
+        row.insertCell().textContent=Number(profits[i]).toFixed(2);
+    });
+    ctx.canvas.replaceWith(table);
+} else new Chart(ctx, {
     type: 'line',
     data: {
         labels: <?= json_encode($dates) ?>,

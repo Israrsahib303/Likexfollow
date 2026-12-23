@@ -1422,7 +1422,7 @@ include '_smm_header.php';
                 </div>
             </div>
             <div class="lf-hero-art">
-                <img class="lf-hero-image" src="assets/likexfollow-tools/tools-hero.webp" alt="White and purple 3D toolbox filled with social media, calculator, image, QR and security tools" width="1066" height="838" decoding="async" fetchpriority="high" data-lf-generated-art>
+                <img class="lf-hero-image" src="tools-hero.webp" alt="White and purple 3D toolbox filled with social media, calculator, image, QR and security tools" width="1066" height="838" decoding="async" fetchpriority="high" data-lf-generated-art>
             </div>
         </header>
 
@@ -1449,7 +1449,7 @@ include '_smm_header.php';
         <main>
             <div class="lf-grid" id="lfToolsGrid"></div>
             <div class="lf-empty" id="lfEmpty" hidden>
-                <img class="lf-empty-image" src="assets/likexfollow-tools/tools-search.webp" alt="" width="440" height="414" loading="lazy" decoding="async" data-lf-generated-art>
+                <img class="lf-empty-image" src="tools-search.webp" alt="" width="440" height="414" loading="lazy" decoding="async" data-lf-generated-art>
                 <strong>Koi tool match nahi hua.</strong><br>
                 Search spelling change karein ya “All Tools” select karein.
             </div>

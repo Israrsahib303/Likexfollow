@@ -4,7 +4,7 @@ if (session_status() === PHP_SESSION_NONE) session_start();
 require_once 'includes/db.php';
 require_once 'includes/helpers.php';
 
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE STARTS ---
+// --- 🚀 Page metadata STARTS ---
 global $db;
 $current_public_page = basename($_SERVER['PHP_SELF']);
 $current_url = (isset($_SERVER['HTTPS']) ? "https" : "http") . "://$_SERVER[HTTP_HOST]$_SERVER[REQUEST_URI]";
@@ -29,11 +29,9 @@ if (isset($db)) {
         }
         
         // Traffic Logger
-        $log_stmt = $db->prepare("INSERT IGNORE INTO semrush_server_logs (ip_address, crawl_url, status_code, user_agent, crawl_date) VALUES (?, ?, ?, ?, ?)");
-        $log_stmt->execute([$user_ip, $current_url, 200, $user_agent, date('Y-m-d H:i:s')]);
     } catch (PDOException $e) {}
 }
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE ENDS ---
+// --- 🚀 Page metadata ENDS ---
 
 // Check if user is logged in to show their actual API Key
 $user_id = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
@@ -54,7 +52,7 @@ if ($user_id > 0) {
     $user_api_key = "Login to view your live API Key";
 }
 
-$api_url = (isset($_SERVER['HTTPS']) ? "https" : "http") . "://$_SERVER[HTTP_HOST]/user/api.php";
+$api_url = rtrim(SITE_URL, '/') . '/api_v2.php';
 
 // 🔥 EXPERT DEVELOPER BYPASS GATEWAY FOR PUBLIC ACCESS 🔥
 // Temporarily spoofing script name to fool the user/_header.php auth guard
@@ -383,7 +381,12 @@ echo $header_html;
                 </div>
             </div>
 
-            <div id="order-status" class="api-section reveal">
+            <section class="lf-card">
+            <h2>Order types and retries</h2>
+            <p>Use the returned numeric ID for an SMM order or SUB- followed by the ID for a subscription. Subscription status returns start_at and end_at. SMM status returns start_count and remains.</p>
+            <p>Send request_id with SMM add to retry the same payload safely. Keep the same ID for retries. For Custom Comments use comments with one line per item. Packages use quantity 1. For supported drip feed, send runs and interval in minutes. Quantity is per run.</p>
+            <p>For eligible SMM orders post key, order and action set to refill or cancel. Check status for the final cancellation result. Refill submissions return a refill reference.</p>
+            </section><div id="order-status" class="api-section reveal">
                 <h2><i class="fas fa-satellite-dish text-sky-500"></i> 3. Order Status</h2>
                 <p>Check the live status (Pending, Processing, Completed, Canceled) of a specific order ID.</p>
                 

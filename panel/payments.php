@@ -40,42 +40,18 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['payment_id'])) {
     $payment_id = (int)$_POST['payment_id'];
     $admin_id = $_SESSION['user_id'];
 
+    require_once __DIR__.'/../includes/deposits.php';
     try {
-        $stmt = $db->prepare("SELECT * FROM payments WHERE id = ?");
-        $stmt->execute([$payment_id]);
-        $payment = $stmt->fetch();
-
-        if ($payment && $payment['status'] == 'pending') {
-            if (isset($_POST['action']) && $_POST['action'] == 'approve') {
-                $db->beginTransaction();
-                
-                $stmt_update = $db->prepare("UPDATE payments SET status = 'approved', approved_at = NOW(), admin_id = ? WHERE id = ?");
-                $stmt_update->execute([$admin_id, $payment_id]);
-                
-                // Add credits
-                $credit_note = "Manual deposit approved: #" . ($payment['txn_id'] ?? 'N/A');
-                // Note: Assuming addCredit handles the logic correctly. If function signature differs, adjust accordingly.
-                // Based on standard wallet class in these scripts: addCredit($user_id, $amount, $type, $ref_id, $desc)
-                $wallet->addCredit($payment['user_id'], $payment['amount'], 'deposit', $payment_id, $credit_note);
-                
-                $db->commit();
-                $success = "Transaction #{$payment_id} successfully approved.";
-                
-            } elseif (isset($_POST['action']) && $_POST['action'] == 'reject') {
-                $stmt_reject = $db->prepare("UPDATE payments SET status = 'rejected', admin_id = ? WHERE id = ?");
-                $stmt_reject->execute([$admin_id, $payment_id]);
-                $success = "Transaction #{$payment_id} has been rejected.";
-            }
-        } else {
-            $error = 'Payment not found or already processed.';
-        }
-    } catch (Exception $e) {
-        if ($db->inTransaction()) {
-            $db->rollBack();
-        }
-        $error = 'System Error: ' . $e->getMessage();
+        if (!hasPermission('add_balance') || !verifyCsrfToken($_POST['csrf_token']??'')) throw new DomainException('Access denied or form expired.');
+        $bonus=lfDepositDecision($db,$payment_id,$admin_id,$_POST['action']??'');
+        $success='Decision saved for payment #'.$payment_id.($bonus>0?' with bonus '.formatCurrency($bonus):'');
+    } catch (Throwable $e) {
+        $error=$e instanceof DomainException?$e->getMessage():'Payment decision failed.';
     }
 }
+
+// Refresh counters after a successful change.
+if (!empty($success)) { echo '<script>location.replace(location.href)</script>'; exit; }
 
 // --- FETCH PAYMENTS ---
 $stmt_payments = $db->prepare("
@@ -551,13 +527,13 @@ $payments = $stmt_payments->fetchAll();
                                 <?php if ($p['status'] == 'pending'): ?>
                                     <div class="action-group" style="justify-content: flex-end;">
                                         <form action="payments.php?filter=<?php echo $filter; ?>" method="POST" style="margin:0;">
-                                            <input type="hidden" name="payment_id" value="<?php echo $p['id']; ?>">
+                                            <input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>"><input type="hidden" name="payment_id" value="<?php echo $p['id']; ?>">
                                             <button type="submit" name="action" value="approve" class="btn-icon btn-approve" title="Approve">
                                                 <i class="fa-solid fa-check"></i>
                                             </button>
                                         </form>
                                         <form action="payments.php?filter=<?php echo $filter; ?>" method="POST" style="margin:0;">
-                                            <input type="hidden" name="payment_id" value="<?php echo $p['id']; ?>">
+                                            <input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>"><input type="hidden" name="payment_id" value="<?php echo $p['id']; ?>">
                                             <button type="submit" name="action" value="reject" class="btn-icon btn-reject" title="Reject" onclick="return confirm('Are you sure you want to reject this payment?');">
                                                 <i class="fa-solid fa-xmark"></i>
                                             </button>

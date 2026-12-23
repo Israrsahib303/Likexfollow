@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $client_secret = trim($_POST['client_secret']);
 
     try {
-        $stmt = $db->prepare("UPDATE settings SET setting_value = ? WHERE setting_key = ?");
+        $stmt = $db->prepare("INSERT INTO settings (setting_value,setting_key) VALUES (?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");
         $stmt->execute([$google_login, 'google_login']);
         $stmt->execute([$client_id, 'google_client_id']);
         $stmt->execute([$client_secret, 'google_client_secret']);
@@ -34,7 +34,7 @@ $g_secret = $GLOBALS['settings']['google_client_secret'] ?? '';
 
 // Auto-detect Redirect URI for Display
 $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http";
-$redirect_uri = $protocol . "://" . $_SERVER['HTTP_HOST'] . "/google_callback.php";
+$redirect_uri = rtrim(SITE_URL,'/') . '/google_callback.php';
 ?>
 
 <div class="container-fluid" style="padding:30px;">

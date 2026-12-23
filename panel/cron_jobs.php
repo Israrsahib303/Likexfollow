@@ -11,17 +11,16 @@ $crons = [
     ['id' => 'email', 'title' => 'Auto Payments', 'desc' => 'Checks emails for deposits.', 'file' => 'check_email.php', 'log' => 'email_payments.log', 'freq' => 'Every 5 Mins', 'min' => 5, 'icon' => 'fa-envelope-open-text', 'color' => '#ef4444'],
     ['id' => 'service', 'title' => 'Service Sync', 'desc' => 'Updates prices & services.', 'file' => 'smm_service_sync.php', 'log' => 'smm_service_sync.log', 'freq' => 'Once Daily', 'min' => 1440, 'icon' => 'fa-cloud-arrow-down', 'color' => '#f59e0b'],
     ['id' => 'sub', 'title' => 'Expire Subs', 'desc' => 'Marks expired subscriptions.', 'file' => 'expire_subscriptions.php', 'log' => 'subscriptions.log', 'freq' => 'Once Daily', 'min' => 1440, 'icon' => 'fa-clock', 'color' => '#8b5cf6'],
-    ['id' => 'wallet', 'title' => 'Wallet Recalc', 'desc' => 'Auto-fixes balance issues.', 'file' => 'recalc_wallet.php', 'log' => 'wallet_recalc.log', 'freq' => 'Once Daily', 'min' => 1440, 'icon' => 'fa-calculator', 'color' => '#1e293b'],
+    ['id' => 'wallet', 'title' => 'Wallet audit', 'desc' => 'Reports ledger differences without changing balances.', 'file' => 'recalc_wallet.php', 'log' => 'wallet_recalc.log', 'freq' => 'Once Daily', 'min' => 1440, 'icon' => 'fa-calculator', 'color' => '#1e293b'],
 
-    // 🔥 NEW ADVANCED SEO AUTOMATION CRONS 🔥
-    ['id' => 'seo_tracker', 'title' => 'SEO Rank Tracker', 'desc' => 'Auto-checks Google SERP positions daily.', 'file' => 'cron_seo_tracker.php', 'log' => 'cron_seo_tracker.log', 'freq' => 'Once Daily', 'min' => 1440, 'icon' => 'fa-chart-line', 'color' => '#6366f1', 'is_seo' => true],
-    ['id' => 'seo_injector', 'title' => 'SEO Keyword Injector', 'desc' => 'Injects golden keywords globally.', 'file' => 'cron_seo_injector.php', 'log' => 'cron_seo_injector.log', 'freq' => 'Once Daily', 'min' => 1440, 'icon' => 'fa-syringe', 'color' => '#10b981', 'is_seo' => true],
-    ['id' => 'seo_mapper', 'title' => 'SEO Meta Mapper', 'desc' => 'Auto-writes Meta Titles & Descriptions.', 'file' => 'cron_seo_mapper.php', 'log' => 'cron_seo_mapper.log', 'freq' => 'Every 30 Mins', 'min' => 30, 'icon' => 'fa-magic', 'color' => '#8b5cf6', 'is_seo' => true],
-    ['id' => 'seo_hunter', 'title' => 'SEO Competitor Hunter', 'desc' => 'Auto-steals competitor keywords daily.', 'file' => 'cron_seo_hunter.php', 'log' => 'cron_seo_hunter.log', 'freq' => 'Once Daily', 'min' => 1440, 'icon' => 'fa-user-secret', 'color' => '#ef4444', 'is_seo' => true]
+    ['id'=>'refills','title'=>'Refill sync','desc'=>'Track provider refills.','file'=>'refill_sync.php','log'=>'refill_sync.log','freq'=>'Every 10 minutes','min'=>10,'icon'=>'fa-rotate','color'=>'#7545c1'],
+    ['id'=>'rental','title'=>'Rental billing','desc'=>'Process due renewals.','file'=>'rental_billing.php','log'=>'rental_billing.log','freq'=>'Once daily','min'=>1440,'icon'=>'fa-clock','color'=>'#7545c1'],
 ];
 
 // --- AJAX EXECUTION LOGIC ---
 if (isset($_POST['run_cron_id'])) {
+    require_once __DIR__.'/_auth_check.php';
+    if (empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'],$_POST['lf_csrf']??'')) exit('Refresh the page before running another job.');
     
     // Connect DB Manually since we are in AJAX before header
     $db_file = '../includes/db.php';
@@ -31,6 +30,7 @@ if (isset($_POST['run_cron_id'])) {
     $helper_file = '../includes/helpers.php';
     if(file_exists($helper_file)) require_once $helper_file;
 
+    define('LF_ADMIN_JOB',true);
     $runId = $_POST['run_cron_id'];
     $targetCron = null;
     
@@ -49,7 +49,7 @@ if (isset($_POST['run_cron_id'])) {
         $filePath = file_exists($path1) ? $path1 : $path2;
         
         // Log Directories routing based on user's exact folder structure
-        $logDir = isset($targetCron['is_seo']) ? __DIR__ . '/cron/logs/' : __DIR__ . '/../assets/logs/';
+        $logDir = __DIR__ . '/../assets/logs/';
         $logPath = $logDir . $targetCron['log'];
 
         // Strict File Check Before Doing Anything!
@@ -96,8 +96,14 @@ include '_header.php';
 
 // --- LOG HELPER ---
 function getCronStatus($cron) {
+    global $db;
+    $row=lfQuery($db,'SELECT result,detail,finished_at,started_at,TIMESTAMPDIFF(MINUTE,started_at,NOW()) age FROM lf_runs WHERE job=?',[basename($cron['log'],'.log')])->fetch();
+    if ($row) {
+        $state=$row['age']>max(5,$cron['min']*2)?'overdue':$row['result'];
+        return ['status'=>$state,'class'=>$state==='ok'?'bg-success':'bg-warning','label'=>ucfirst($state),'time'=>$row['started_at'],'content'=>$row['result'].' — '.($row['detail']??'')];
+    }
     // Log Routing
-    $logPath = isset($cron['is_seo']) ? __DIR__ . '/cron/logs/' . $cron['log'] : __DIR__ . '/../assets/logs/' . $cron['log'];
+    $logPath = __DIR__ . '/../assets/logs/' . $cron['log'];
     
     // Auto-Detect Script Path
     $path1 = __DIR__ . '/../includes/cron/' . $cron['file'];
@@ -123,9 +129,9 @@ function getCronStatus($cron) {
     $gracePeriod = $cron['min'] * 60 * 3; 
     
     if ($timeDiff < $gracePeriod) {
-        return ['status' => 'running', 'label' => 'Healthy', 'class' => 'bg-success', 'time' => $timeAgo, 'content' => $content];
+        return ['status' => 'running', 'label' => 'Recent log', 'class' => 'bg-success', 'time' => $timeAgo, 'content' => $content];
     } else {
-        return ['status' => 'down', 'label' => 'Stopped / Late', 'class' => 'bg-danger', 'time' => $timeAgo, 'content' => $content];
+        return ['status' => 'down', 'label' => 'Log overdue', 'class' => 'bg-danger', 'time' => $timeAgo, 'content' => $content];
     }
 }
 
@@ -378,6 +384,7 @@ function runCron(id, title) {
 
     const formData = new FormData();
     formData.append('run_cron_id', id);
+    formData.append('lf_csrf','<?=generateCsrfToken()?>');
 
     fetch('cron_jobs.php', {
         method: 'POST',

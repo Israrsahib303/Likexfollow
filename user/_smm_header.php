@@ -96,53 +96,17 @@ function renderNavIcon($icon, $color) {
     return "<i class='$icon' style='color: $c; margin-right: 6px; font-size: 1em;'></i>";
 }
 
-$menu_items = [];
-// 🔥 SMART FILTER: Ab yeh saari faltu chizein block kar dega har page par!
-$hide_links = [
-    'p2p_trading.php', 
-    'premium_store.php', 
-    'downloads.php', 
-    'ai_tools.php', 
-    'sub_dashboard.php',
-    'sub_orders.php',         
-    'crypto_history.php',     
-    'my_downloads.php',       
-    'services.php',           
-    'smm_services.php'        
-]; 
-
-try {
-    $raw_menus = $db->query("SELECT * FROM navigation WHERE is_active=1 ORDER BY sort_order ASC")->fetchAll(PDO::FETCH_ASSOC);
-    $by_id = [];
-    
-    foreach ($raw_menus as $m) {
-        if (in_array($m['link'], $hide_links)) continue;
-        
-        $m['children'] = [];
-        $by_id[$m['id']] = $m;
-    }
-    
-    foreach ($by_id as $id => $m) {
-        if ($m['parent_id'] == 0) {
-            $menu_items[$id] = &$by_id[$id];
-        } else {
-            if (isset($by_id[$m['parent_id']])) {
-                $by_id[$m['parent_id']]['children'][] = &$by_id[$id];
-            } else {
-                $menu_items[$id] = &$by_id[$id];
-            }
-        }
-    }
-} catch (Exception $e) {}
+require_once __DIR__.'/../includes/navigation.php';
+$menu_items=lfMenu($db,$is_public_page??false);
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($meta_title) ?></title>
     
-    <link rel="shortcut icon" href="https://likexfollow.com/assets/img/favicon.jpg">
+    <link rel="shortcut icon" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
     <link rel="stylesheet" href="../assets/css/smm_style.css?v=4.0">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -299,6 +263,8 @@ try {
         .wt-btn { width: 100%; padding: 16px; background: #25D366; color: white; font-weight: 700; border: none; border-radius: 14px; cursor: pointer; font-size: 1rem; }
         <?php endif; ?>
     </style>
+<link rel="stylesheet" href="<?=sanitize(SITE_URL)?>/assets/css/lf.css?v=1">
+    <script defer src="<?=sanitize(SITE_URL)?>/assets/js/lf.js?v=1"></script>
 </head>
 <body class="smm-app-theme">
 
@@ -367,7 +333,7 @@ try {
             <a href="profile.php" class="nav-btn icon-btn" title="Profile">
                 <i class="fas fa-user-circle" style="font-size: 1.6rem; color: #4f46e5;"></i>
             </a>
-            <button class="hamburger" id="hamBtn">
+            <button type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="drawerPanel" class="hamburger" id="hamBtn">
                 <span class="bar"></span><span class="bar"></span><span class="bar"></span>
             </button>
         </div>
@@ -378,7 +344,7 @@ try {
 <div class="drawer-panel" id="drawerPanel">
     <div class="drawer-top">
         <h3 class="m-0 fw-bold">Menu</h3>
-        <button id="closeDrawer" class="close-btn-styled"><i class="fas fa-times"></i></button>
+        <button id="closeDrawer" aria-label="Close navigation" class="close-btn-styled"><i class="fas fa-times"></i></button>
     </div>
     <div class="drawer-scroll-area">
         <?php foreach($menu_items as $item): ?>

@@ -328,11 +328,7 @@ input:checked + .slider:before { transform: translateX(30px); }
                         <span>Full Site</span>
                         <small>All Files (Zip)</small>
                     </a>
-                    <a href="generate_tree.php" target="_blank" class="btn-bk bk-tree">
-                        <i class="fa-solid fa-folder-tree"></i>
-                        <span>File Tree</span>
-                        <small>Structure View</small>
-                    </a>
+                    
                 </div>
                 <p style="text-align:center; color:#94a3b8; font-size:0.8rem; margin-top:20px; font-weight:500;">
                     <i class="fa-solid fa-cloud-arrow-up"></i> Auto-Sync: <b><?= ($s['gdrive_enabled']??'0')=='1' ? 'Active' : 'Disabled' ?></b>

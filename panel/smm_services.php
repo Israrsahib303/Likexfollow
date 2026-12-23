@@ -39,10 +39,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['bulk_action'])) {
         $idList = implode(',', array_map('intval', $ids));
         
         if ($_POST['bulk_action'] == 'enable') {
-            $db->query("UPDATE smm_services SET is_active=1 WHERE id IN ($idList)");
+            $db->query("UPDATE smm_services SET is_active=1,owner_disabled=0 WHERE id IN ($idList)");
             $success = "✅ Selected services have been Activated.";
         } elseif ($_POST['bulk_action'] == 'disable') {
-            $db->query("UPDATE smm_services SET is_active=0 WHERE id IN ($idList)");
+            $db->query("UPDATE smm_services SET is_active=0,owner_disabled=1 WHERE id IN ($idList)");
             $success = "⛔ Selected services have been Disabled.";
         } elseif ($_POST['bulk_action'] == 'delete') {
             $db->query("UPDATE smm_services SET manually_deleted=1, is_active=0 WHERE id IN ($idList)");
@@ -238,7 +238,7 @@ if ($action == 'import_final' && $_SERVER['REQUEST_METHOD'] == 'POST') {
                 $exists = $check->fetchColumn();
                 
                 if ($exists) {
-                    $sql = "UPDATE smm_services SET name=?, category=?, base_price=?, service_rate=?, min=?, max=?, avg_time=?, description=?, has_refill=?, has_cancel=?, service_type=?, dripfeed=?, is_active=1, manually_deleted=0 WHERE id=?";
+                    $sql = "UPDATE smm_services SET name=?, category=?, base_price=?, service_rate=?, min=?, max=?, avg_time=?, description=?, has_refill=?, has_cancel=?, service_type=?, dripfeed=?, is_active=IF(owner_disabled=1 OR manually_deleted=1,0,1) WHERE id=?";
                     $db->prepare($sql)->execute([$name, $category, $base_pkr, $selling_price, $min, $max, $avg, $desc, $refill, $cancel, $type, $drip, $exists]);
                 } else {
                     $sql = "INSERT INTO smm_services (provider_id, service_id, name, category, base_price, service_rate, min, max, avg_time, description, has_refill, has_cancel, service_type, dripfeed, is_active, manually_deleted) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,0)";

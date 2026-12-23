@@ -6,7 +6,7 @@ require_once __DIR__ . '/../includes/smm_api.class.php';
 // Note: Logic is strictly preserved as per request
 try {
     // 1. Total SMM Revenue
-    $smm_total_revenue = $db->query("SELECT SUM(charge) FROM smm_orders")->fetchColumn() ?? 0;
+    $smm_total_revenue = $db->query("SELECT SUM(charge-COALESCE(refund_paid,0)) FROM smm_orders WHERE status IN ('completed','partial')")->fetchColumn() ?? 0;
 
     // 2. Total SMM Orders
     $smm_total_orders = $db->query("SELECT COUNT(id) FROM smm_orders")->fetchColumn() ?? 0;
@@ -19,7 +19,7 @@ try {
     
     // 5. Total SMM Profit
     $stmt_profit = $db->query("
-        SELECT SUM(o.charge - ( (o.quantity / 1000) * s.base_price )) 
+        SELECT SUM(o.charge-COALESCE(o.refund_paid,0)-o.cost) 
         FROM smm_orders o
         JOIN smm_services s ON o.service_id = s.id
         WHERE o.status = 'completed' OR o.status = 'partial'
@@ -59,62 +59,18 @@ try {
 
 // --- NAYA FEATURE: System Health Function ---
 function getCronJobStatus() {
-    $log_files = [
-        'Order Placer' => 'smm_order_placer.log',
-        'Status Sync' => 'smm_status_sync.log',
-        'Service Sync' => 'smm_service_sync.log',
-        'Email Payments' => 'email_payments.log'
-    ];
-    
-    $log_dir = __DIR__ . '/../assets/logs/';
-    $status_data = [];
-    $now = new DateTime();
-
-    foreach ($log_files as $name => $file) {
-        $file_path = $log_dir . $file;
-        $status_text = 'Not Run Yet';
-        $status_class = 'status-unknown';
-
-        if (file_exists($file_path)) {
-            $file_mod_time = filemtime($file_path);
-            $last_run = new DateTime('@' . $file_mod_time);
-            $diff = $now->getTimestamp() - $last_run->getTimestamp(); // seconds
-
-            if ($diff < 300) { // 5 minutes
-                $status_text = 'Running OK';
-                $status_class = 'status-ok';
-            } elseif ($diff < 3600) { // 1 hour
-                $status_text = 'Warning';
-                $status_class = 'status-warning';
-            } else { // Over 1 hour
-                $status_text = 'CRITICAL DOWN';
-                $status_class = 'status-down';
-            }
-            
-            // Time formatting
-            if ($diff < 60) {
-                 $time_ago = $diff . ' sec ago';
-            } elseif ($diff < 3600) {
-                 $time_ago = floor($diff / 60) . ' min ago';
-            } else {
-                 $time_ago = floor($diff / 3600) . ' hr ago';
-            }
-
-            $status_data[] = [
-                'name' => $name,
-                'time_ago' => $time_ago,
-                'status_text' => $status_text,
-                'status_class' => $status_class
-            ];
-
-        } else {
-            $status_data[] = [
-                'name' => $name,
-                'time_ago' => 'N/A',
-                'status_text' => 'Log File Missing',
-                'status_class' => 'status-down'
-            ];
-        }
+    global $db;
+    $status_data=[];
+    foreach (['smm_order_placer'=>5,'smm_status_sync'=>10,'wallet_recalc'=>1500,'refill_sync'=>30,'rental_billing'=>1500] as $job=>$limit) {
+        $run=lfQuery($db,'SELECT result,TIMESTAMPDIFF(MINUTE,started_at,NOW()) AS age FROM lf_runs WHERE job=?',[$job])->fetch();
+        $state=$run?($run['age']>$limit?'Overdue':ucfirst($run['result'])):'No run recorded';
+        $status_data[]=['name'=>ucwords(str_replace('_',' ',$job)), 'time_ago'=>$run?$run['age'].' min ago':'—',
+            'status_text'=>$state,'status_class'=>$state==='Ok'?'status-ok':($state==='Running'?'status-warning':'status-down')];
+    }
+    foreach (['Service sync'=>'smm_service_sync','Email payments'=>'email_payments'] as $name=>$job) {
+        $file=__DIR__.'/../assets/logs/'.$job.'.log';
+        $status_data[]=['name'=>$name,'time_ago'=>is_file($file)?date('d M H:i',filemtime($file)):'—',
+            'status_text'=>is_file($file)?'Last log write':'No log','status_class'=>'status-unknown'];
     }
     return $status_data;
 }

@@ -54,18 +54,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['buy_product'])) {
             try {
                 $db->beginTransaction();
                 
-                // Deduct Amount
-                $db->prepare("UPDATE users SET balance = balance - ? WHERE id = ?")->execute([$price, $user_id]);
-                
                 // Generate Order
                 $code = 'INV-' . strtoupper(bin2hex(random_bytes(3))) . date('s');
-                $stmt = $db->prepare("INSERT INTO orders (user_id, product_id, total_price, status, code, created_at) VALUES (?, ?, ?, 'completed', ?, NOW())");
-                $stmt->execute([$user_id, $p_id, $price, $code]);
+                $stmt = $db->prepare("INSERT INTO orders (user_id, product_id, total_price, status, code, created_at, duration_months, unit_price) VALUES (?, ?, ?, 'completed', ?, NOW(), 0, ?)");
+                $stmt->execute([$user_id, $p_id, $price, $code, $price]);
                 $order_db_id = $db->lastInsertId();
                 
-                // Ledger Entry
-                $db->prepare("INSERT INTO wallet_ledger (user_id, type, amount, ref_type, ref_id, note) VALUES (?, 'debit', ?, 'order', ?, 'Product Purchase')")->execute([$user_id, $price, $order_db_id]);
-                
+                if ($price>0 && !(new Wallet($db))->addDebit($user_id,$price,'order',$order_db_id,'Product purchase')) throw new DomainException('Insufficient funds.');
                 $db->commit();
                 
                 // --- LIVE UPDATE BALANCE ---

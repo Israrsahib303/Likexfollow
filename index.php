@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/helpers.php';
 
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE STARTS ---
+// --- 🚀 Page metadata STARTS ---
 global $db; // Assuming $db is available via helpers.php
 $current_public_page = basename($_SERVER['PHP_SELF']);
 $current_url = $_SERVER['REQUEST_URI'];
@@ -26,15 +26,12 @@ if (isset($db)) {
             if (!empty($seo_data['meta_keywords'])) $seo_kws = $seo_data['meta_keywords'];
         }
         
-        // 2. Frontend-to-Backend: Live Traffic & Bot Logger (Updates semrush_log_analyzer.php)
-        $log_stmt = $db->prepare("INSERT IGNORE INTO semrush_server_logs (ip_address, crawl_url, status_code, user_agent, crawl_date) VALUES (?, ?, ?, ?, ?)");
-        $log_stmt->execute([$user_ip, $current_url, 200, $user_agent, date('Y-m-d H:i:s')]);
         
     } catch (PDOException $e) {
         // Silently ignore if tables are not fully set up yet
     }
 }
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE ENDS ---
+// --- 🚀 Page metadata ENDS ---
 
 // 1. Security & Redirects
 if (isLoggedIn()) {
@@ -53,12 +50,12 @@ $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
 <html lang="en" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
     <?php 
     // Injecting the Automated API SEO Engine
-    if (file_exists(__DIR__ . '/seo_auto_injector.php')) {
-        require_once __DIR__ . '/seo_auto_injector.php'; 
+    if (file_exists(__DIR__ . '/includes/meta.php')) {
+        require_once __DIR__ . '/includes/meta.php'; 
         echo $beast_seo_injection; 
     } else {
         // Fallback in case file is missing
@@ -68,10 +65,10 @@ $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
     }
     ?>
     <meta name="author" content="LikexFollow Team">
-    <link rel="shortcut icon" href="https://likexfollow.com/assets/img/favicon.jpg">
-    <link rel="icon" type="image/jpeg" sizes="32x32" href="https://likexfollow.com/assets/img/favicon.jpg">
-    <link rel="icon" type="image/jpeg" sizes="192x192" href="https://likexfollow.com/assets/img/favicon.jpg">
-    <link rel="apple-touch-icon" href="https://likexfollow.com/assets/img/favicon.jpg">
+    <link rel="shortcut icon" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
+    <link rel="apple-touch-icon" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@500;700;900&display=swap" rel="stylesheet">
@@ -85,7 +82,7 @@ $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
     <script src="https://unpkg.com/lucide@latest"></script>
 
     <script>
-        tailwind.config = {
+        if (window.tailwind) window.tailwind.config = {
             theme: {
                 extend: {
                     fontFamily: {
@@ -114,6 +111,14 @@ $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
     </script>
 
     <style>
+        .lf-home {margin:0}
+        .lf-home *, .lf-home *::after,.lf-home *::before {box-sizing:border-box}
+        .lf-home img {max-width:100%;height:auto}
+        .lf-home .wa-pulse {width:clamp(52px,6vw,64px)}
+        .lf-home .slider-item img{max-width:38px}
+        .lf-home section {overflow-x:clip}
+        .lf-home .grid>* {min-width:0}
+        .lf-home.no-motion [data-aos]{opacity:1!important;transform:none!important}
         /* --- CORE STYLES --- */
         body {
             background-color: #f8fafc;
@@ -190,26 +195,12 @@ $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
             100% { transform: translateX(-50%); }
         }
     </style>
+<link rel="stylesheet" href="<?=sanitize(SITE_URL)?>/assets/css/lf.css?v=1">
+    <script defer src="<?=sanitize(SITE_URL)?>/assets/js/lf.js?v=1"></script>
 </head>
-<body class="antialiased selection:bg-indigo-500 selection:text-white">
+<body class="lf-home antialiased selection:bg-indigo-500 selection:text-white">
 
-    <div id="live-notification" class="fixed bottom-4 left-4 z-50 transform translate-x-[-150%] transition-transform duration-500">
-        <div class="bg-white/95 backdrop-blur border border-indigo-100 p-4 rounded-xl shadow-2xl flex items-center gap-4 max-w-xs hover:scale-105 transition-transform cursor-pointer">
-            <div class="relative">
-                <div class="w-10 h-10 rounded-full bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center text-white shadow-lg">
-                    <i data-lucide="shopping-bag" class="w-5 h-5"></i>
-                </div>
-                <span class="absolute -top-1 -right-1 flex h-3 w-3">
-                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                  <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
-                </span>
-            </div>
-            <div>
-                <p class="text-xs text-slate-400 font-bold uppercase tracking-wider" id="notify-time">Just now</p>
-                <p class="text-sm font-bold text-slate-800 leading-tight"><span id="notify-name">Ali</span> purchased <br><span class="text-indigo-600" id="notify-service">1k Followers</span> 🔥</p>
-            </div>
-        </div>
-    </div>
+
 
     <a href="https://wa.me/923097856447" target="_blank" class="fixed bottom-6 right-6 z-50 group">
         <div class="relative">
@@ -218,23 +209,17 @@ $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
         </div>
     </a>
 
-    <nav class="fixed top-0 w-full z-50 bg-white/90 backdrop-blur-lg border-b border-slate-200 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between items-center h-20">
-                
-                <div class="flex-shrink-0 cursor-pointer" onclick="window.location.href='index.php'">
-                    <img src="assets/img/logo.png" alt="LikexFollow" class="h-10 md:h-12 w-auto object-contain hover:scale-105 transition-transform">
-                </div>
-
-                <div class="flex items-center">
-                    <a href="login.php" class="flex items-center gap-2 px-6 py-2.5 rounded-full bg-slate-900 text-white font-bold text-sm hover:bg-primary transition-all shadow-lg hover:shadow-indigo-500/30 transform hover:-translate-y-0.5">
-                        <i data-lucide="user-circle" class="w-5 h-5"></i> Login Area
-                    </a>
-                </div>
-
-            </div>
+    <nav class="lf-public-nav" aria-label="Main"><div class="lf-public-bar">
+        <a class="lf-brand" href="index.php"><img src="assets/img/logo.png" alt="<?=sanitize($site_name)?>"></a>
+        <div class="lf-public-links" id="lf-public-links">
+            <a href="services.php">Services</a><a href="api-docs.php">API</a><a href="blog.php">Blog</a>
+            <a href="faq.php">FAQ</a><a href="contact.php">Contact</a><a href="register.php">Sign up</a>
         </div>
-    </nav>
+        <a class="lf-button" href="login.php">Sign in</a>
+        <button type="button" class="lf-toggle" aria-label="Menu" aria-controls="lf-public-links" aria-expanded="false">
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6H21 M3 12H21 M3 18H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+    </div></nav>
 
     <section class="relative pt-32 pb-20 lg:pt-48 lg:pb-32 overflow-hidden">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
@@ -293,66 +278,18 @@ $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
 
                 <div class="relative h-[500px] w-full flex items-center justify-center perspective-[2000px]" data-aos="zoom-in" data-aos-duration="1000">
                     
-                    <div class="absolute w-[90%] max-w-md bg-white/80 backdrop-blur-xl rounded-[2.5rem] p-8 shadow-[0_40px_80px_-20px_rgba(0,0,0,0.15)] border border-white z-20 animate-float card-tilt">
-                        
-                        <div class="flex items-center justify-between mb-8">
-                            <div>
-                                <p class="text-sm font-bold text-slate-400 uppercase tracking-wider">Total Orders</p>
-                                <h3 class="text-3xl font-display font-bold text-slate-900">5.2 Million+</h3>
-                            </div>
-                            <div class="w-12 h-12 rounded-full bg-green-100 text-green-600 flex items-center justify-center">
-                                <i data-lucide="trending-up" class="w-6 h-6"></i>
-                            </div>
-                        </div>
-
-                        <div class="space-y-4">
-                            <div class="flex items-center gap-4 p-4 rounded-2xl bg-white border border-slate-100 shadow-sm">
-                                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-purple-500 to-pink-500 text-white flex items-center justify-center">
-                                    <i data-lucide="instagram" class="w-6 h-6"></i>
-                                </div>
-                                <div class="flex-1">
-                                    <h4 class="font-bold text-slate-900">Instagram Followers</h4>
-                                    <div class="w-full bg-slate-100 rounded-full h-1.5 mt-2">
-                                        <div class="bg-pink-500 h-1.5 rounded-full" style="width: 100%"></div>
-                                    </div>
-                                </div>
-                                <div class="text-right">
-                                    <span class="block font-bold text-green-600">Completed</span>
-                                    <span class="text-xs text-slate-400">0.01s</span>
-                                </div>
-                            </div>
-                            
-                            <div class="flex items-center gap-4 p-4 rounded-2xl bg-white border border-slate-100 shadow-sm">
-                                <div class="w-12 h-12 rounded-xl bg-black text-white flex items-center justify-center">
-                                    <i data-lucide="music-2" class="w-6 h-6"></i>
-                                </div>
-                                <div class="flex-1">
-                                    <h4 class="font-bold text-slate-900">TikTok Likes</h4>
-                                    <div class="w-full bg-slate-100 rounded-full h-1.5 mt-2">
-                                        <div class="bg-black h-1.5 rounded-full" style="width: 90%"></div>
-                                    </div>
-                                </div>
-                                <div class="text-right">
-                                    <span class="block font-bold text-green-600">Active</span>
-                                    <span class="text-xs text-slate-400">Instant</span>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="lf-card card-tilt" id="tilt-card">
+                    <small>SERVICE CATALOG</small><h2>Explore active services</h2>
+                    <?php
+                    $groups=$db->query("SELECT category,COUNT(*) AS total FROM smm_services s
+                      WHERE is_active=1 AND manually_deleted=0 AND owner_disabled=0
+                      AND EXISTS (SELECT 1 FROM smm_providers p WHERE p.id=s.provider_id AND p.is_active=1)
+                      GROUP BY category ORDER BY total DESC,category LIMIT 4")->fetchAll();
+                    foreach ($groups as $group): ?>
+                    <a class="lf-home-list" href="services.php"><span><?=sanitize($group['category'])?></span><b><?=(int)$group['total']?> services</b></a>
+                    <?php endforeach; if (!$groups): ?><p>No services are available yet.</p><?php endif; ?>
+                    <a href="services.php">Browse all services</a>
                     </div>
-                    
-                    <div class="absolute top-10 -right-4 bg-white p-5 rounded-2xl shadow-xl border border-slate-100 z-30 animate-pulse-slow">
-                        <div class="flex items-center gap-3">
-                            <div class="w-12 h-12 rounded-xl bg-yellow-100 text-yellow-600 flex items-center justify-center">
-                                <i data-lucide="crown" class="w-6 h-6 fill-current"></i>
-                            </div>
-                            <div>
-                                <p class="text-xs text-slate-500 font-bold uppercase">Quality</p>
-                                <p class="font-bold text-lg text-slate-900">Premium Only</p>
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
             </div>
         </div>
     </section>
@@ -524,7 +461,7 @@ $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
                     <span class="font-bold text-slate-800 text-sm">FAQs</span>
                 </a>
 
-                <a href="api_docs.php" class="flex flex-col items-center justify-center p-6 bg-white rounded-2xl shadow-sm border border-slate-100 hover:border-indigo-500 hover:shadow-lg hover:-translate-y-2 transition-all group">
+                <a href="api-docs.php" class="flex flex-col items-center justify-center p-6 bg-white rounded-2xl shadow-sm border border-slate-100 hover:border-indigo-500 hover:shadow-lg hover:-translate-y-2 transition-all group">
                     <div class="w-12 h-12 bg-indigo-50 rounded-full flex items-center justify-center text-indigo-600 mb-3 group-hover:scale-110 transition-transform">
                         <i data-lucide="code-2" class="w-6 h-6"></i>
                     </div>
@@ -577,8 +514,12 @@ $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
 
     <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
     <script>
-        AOS.init({ once: true, offset: 50, duration: 800 });
-        lucide.createIcons();
+        if (window.AOS && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            window.AOS.init({once:true, offset:50, duration:800});
+        } else {
+            document.body.classList.add('no-motion');
+        }
+        window.lucide?.createIcons();
 
         // --- DATA WITH ICONS & COLORS ---
         // Format: [Text, IconFilename, ColorHex]
@@ -615,7 +556,7 @@ $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
             let imgSrc = iconPath + item[1];
             
             div.innerHTML = `
-                <img src="${imgSrc}" class="slider-icon" onerror="this.src='${iconPath}smm.png'"> 
+                <img src="${imgSrc}" class="slider-icon" onerror="this.src='${iconPath}smm.jpg'"> 
                 <span style="color:${item[2]}">${item[0]}</span>
             `;
             return div;
@@ -626,7 +567,7 @@ $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
             sliderList.appendChild(createItem(item));
         });
         
-        lucide.createIcons(); 
+        window.lucide?.createIcons(); 
 
         // Confetti Blast on Register Button
         function confettiBlast() {
@@ -654,24 +595,7 @@ $site_logo = $GLOBALS['settings']['site_logo'] ?? '';
             });
         }
 
-        // Live Notifications Simulation
-        const nNames = ["Ali", "Sarah", "John", "Mike", "David", "Ahmed", "Zara", "Bilal", "Usman", "Ayesha"];
-        const nServices = ["1k Followers", "Canva Pro", "Watchtime", "5k Views", "Netflix 1M", "Blue Tick Service"];
-        
-        function loopNotify() {
-            setTimeout(() => {
-                const toast = document.getElementById('live-notification');
-                if(toast) {
-                    document.getElementById('notify-name').innerText = nNames[Math.floor(Math.random()*nNames.length)];
-                    document.getElementById('notify-service').innerText = nServices[Math.floor(Math.random()*nServices.length)];
-                    
-                    toast.classList.remove('translate-x-[-150%]'); // Show
-                    setTimeout(() => toast.classList.add('translate-x-[-150%]'), 4000); // Hide
-                }
-                loopNotify();
-            }, Math.random() * 8000 + 4000);
-        }
-        setTimeout(loopNotify, 3000);
+
 
     </script>
 </body>

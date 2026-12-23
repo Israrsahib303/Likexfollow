@@ -26,7 +26,7 @@
             <p>Lock admin session to IP & Browser. Logout on change.</p>
         </div>
         <label class="switch">
-            <input type="checkbox" id="lockSwitch" <?php echo ($GLOBALS['settings']['security_session_lock']=='1')?'checked':''; ?> onchange="updateSec('security_session_lock', this.checked)">
+            <input type="checkbox" id="lockSwitch" <?php echo (($GLOBALS['settings']['security_session_lock']??'0')==='1')?'checked':''; ?> onchange="updateSec('security_session_lock', this.checked)">
             <span class="slider"></span>
         </label>
     </div>
@@ -37,22 +37,22 @@
             <p>Send email notification on every admin login.</p>
         </div>
         <label class="switch">
-            <input type="checkbox" id="alertSwitch" <?php echo ($GLOBALS['settings']['security_login_alert']=='1')?'checked':''; ?> onchange="updateSec('security_login_alert', this.checked)">
+            <input type="checkbox" id="alertSwitch" <?php echo (($GLOBALS['settings']['security_login_alert']??'0')==='1')?'checked':''; ?> onchange="updateSec('security_login_alert', this.checked)">
             <span class="slider"></span>
         </label>
     </div>
 </div>
 
 <script>
-function updateSec(key, status) {
-    const val = status ? '1' : '0';
-    // Ensure you create 'update_settings_ajax.php' or handle this logic
-    fetch('update_settings_ajax.php', { 
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'key='+key+'&value='+val
-    }).then(res => { console.log('Saved'); });
+async function updateSec(key,status) {
+    const input=document.getElementById(key==='security_login_alert'?'alertSwitch':'lockSwitch');
+    input.disabled=true;
+    try {
+        const r=await fetch('update_settings_ajax.php',{method:'POST',body:new URLSearchParams({key,value:status?'1':'0',csrf_token:'<?=generateCsrfToken()?>'})});
+        if(!r.ok || !(await r.json()).ok) throw new Error();
+        document.getElementById('lf-saved').textContent='Saved.';
+    } catch {input.checked=!status;document.getElementById('lf-saved').textContent='Save failed. Refresh and try again.';}
+    finally {input.disabled=false;}
 }
-</script>
-
+</script><p role="status" id="lf-saved"></p>
 <?php include '_footer.php'; ?>

@@ -11,7 +11,7 @@ if (file_exists(__DIR__ . '/includes/google_config.php')) {
     require_once __DIR__ . '/includes/google_config.php';
 }
 
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE STARTS ---
+// --- 🚀 Page metadata STARTS ---
 global $db;
 $current_public_page = basename($_SERVER['PHP_SELF']);
 $current_url = (isset($_SERVER['HTTPS']) ? "https" : "http") . "://$_SERVER[HTTP_HOST]$_SERVER[REQUEST_URI]";
@@ -35,12 +35,9 @@ if (isset($db)) {
             if (!empty($seo_data['meta_keywords'])) $seo_kws = $seo_data['meta_keywords'];
         }
         
-        // Traffic Logger for SEMrush Engine
-        $log_stmt = $db->prepare("INSERT IGNORE INTO semrush_server_logs (ip_address, crawl_url, status_code, user_agent, crawl_date) VALUES (?, ?, ?, ?, ?)");
-        $log_stmt->execute([$user_ip, $current_url, 200, $user_agent, date('Y-m-d H:i:s')]);
     } catch (PDOException $e) {}
 }
-// --- 🚀 ADVANCED 2-WAY SEO ENGINE ENDS ---
+// --- 🚀 Page metadata ENDS ---
 
 // Variables initialization
 $error = '';
@@ -106,7 +103,7 @@ if (empty($ban_reason) && !isLoggedIn() && isset($_COOKIE['remember_me'])) {
                     setcookie('remember_me', $token, time() + (86400 * 30), "/");
                     session_write_close();
                     if (!headers_sent()) header("Location: user/index.php");
-                    echo "<script>window.location.href='user/index.php;</script>";
+                    echo "<script>window.location.href='user/index.php';</script>";
                     exit;
                 }
             }
@@ -135,10 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $email = sanitize($_POST['email']);
         $password = $_POST['password'];
         $csrf_token = $_POST['csrf_token'] ?? '';
-        $enable_bio = isset($_POST['enable_bio']); 
-        $is_bio_login = isset($_POST['bio_auth_success']) && $_POST['bio_auth_success'] == '1';
-
-        if (!$is_bio_login && !verifyCsrfToken($csrf_token)) {
+        if (!verifyCsrfToken($csrf_token)) {
             $error = 'Session Expired. Refresh page.';
         } else {
             
@@ -174,12 +168,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                             setcookie('remember_me', $t, time() + (86400 * 30), "/");
                         }
                         
-                        if ($enable_bio) {
-                            setcookie('bio_enabled', '1', time() + (86400 * 365), "/");
-                        } else {
-                            setcookie('bio_enabled', '', time() - 3600, "/");
-                        }
-
                         session_write_close();
                         if (!headers_sent()) header("Location: user/index.php");
                         echo "<script>window.location.href='user/index.php';</script>";
@@ -198,11 +186,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
     <?php 
-    if (file_exists(__DIR__ . '/seo_auto_injector.php')) {
-        require_once __DIR__ . '/seo_auto_injector.php'; 
+    if (file_exists(__DIR__ . '/includes/meta.php')) {
+        require_once __DIR__ . '/includes/meta.php'; 
         echo $beast_seo_injection; 
     } else {
     ?>
@@ -213,10 +201,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         <meta property="og:description" content="<?= htmlspecialchars($seo_desc) ?>">
         <meta property="og:url" content="<?= htmlspecialchars($current_url) ?>">
     <?php } ?>
-    <link rel="shortcut icon" href="https://likexfollow.com/assets/img/favicon.jpg">
-<link rel="icon" type="image/jpeg" sizes="32x32" href="https://likexfollow.com/assets/img/favicon.jpg">
-<link rel="icon" type="image/jpeg" sizes="192x192" href="https://likexfollow.com/assets/img/favicon.jpg">
-<link rel="apple-touch-icon" href="https://likexfollow.com/assets/img/favicon.jpg">
+    <link rel="shortcut icon" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
+<link rel="apple-touch-icon" href="<?=sanitize(SITE_URL)?>/assets/img/favicon.png">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
@@ -313,27 +301,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         .forgot-link { color: var(--primary); text-decoration: none; font-weight: 600; transition: 0.2s; }
         .forgot-link:hover { text-decoration: underline; color: var(--primary-hover); }
 
-        /* --- 🧬 THE PREMIUM EDGE (Biometric Strip) --- */
-        .bio-container { position: relative; margin-bottom: 20px; }
-        .bio-strip {
-            background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
-            border: 1px dashed #c7d2fe;
-            color: var(--primary);
-            padding: 12px;
-            border-radius: var(--radius-input);
-            font-size: 0.9rem; font-weight: 700;
-            display: flex; align-items: center; justify-content: center; gap: 10px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-        }
-        .bio-strip:hover { 
-            background: #e0e7ff; 
-            border-color: var(--primary); 
-            transform: translateY(-2px);
-            box-shadow: 0 8px 15px -3px rgba(79, 70, 229, 0.15);
-        }
-        .bio-strip i { font-size: 1.2rem; }
-
         /* --- 💡 SMART TOOLTIP CSS --- */
         [data-tooltip]:hover::after {
             content: attr(data-tooltip);
@@ -424,6 +391,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
         @keyframes zoomIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
     </style>
+<link rel="stylesheet" href="<?=sanitize(SITE_URL)?>/assets/css/lf.css?v=1">
+    <script defer src="<?=sanitize(SITE_URL)?>/assets/js/lf.js?v=1"></script>
 </head>
 <body>
 
@@ -454,12 +423,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             
             <div class="form-group" data-tooltip="Enter your registered email">
                 <i class="fa-regular fa-envelope input-icon"></i>
-                <input type="email" name="email" id="email" class="form-input" placeholder="Email Address" required value="<?= sanitize($email ?? '') ?>">
+                <input type="email" name="email" id="email" autocomplete="username" class="form-input" placeholder="Email Address" required value="<?= sanitize($email ?? '') ?>">
             </div>
 
             <div class="form-group" data-tooltip="Enter your secure password">
                 <i class="fa-solid fa-lock input-icon"></i>
-                <input type="password" name="password" id="password" class="form-input" placeholder="Password" required>
+                <input type="password" name="password" id="password" autocomplete="current-password" class="form-input" placeholder="Password" required>
                 <i class="fa-regular fa-eye toggle-password" onclick="togglePass()"></i>
             </div>
 
@@ -468,12 +437,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     <input type="checkbox" name="remember_me" checked> Remember me
                 </label>
                 <a href="forgot_password.php" class="forgot-link">Forgot Password?</a>
-            </div>
-
-            <div class="bio-container" data-tooltip="⚡ 1-Click Login with Fingerprint">
-                <div class="bio-strip" id="bioBtn" onclick="triggerAuth()">
-                    <i class="fa-solid fa-fingerprint"></i> Login with Fingerprint
-                </div>
             </div>
 
             <button type="submit" class="btn-primary" data-tooltip="Click to access your dashboard">LOGIN NOW</button>
@@ -538,100 +501,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             }
         }
 
-        // Biometric Logic
-        async function triggerAuth() {
-            const btn = document.getElementById('bioBtn');
-            const originalHTML = btn.innerHTML;
-
-            // Simple check if browser supports WebAuthn
-            if (!window.PublicKeyCredential) { 
-                btn.style.borderColor = '#fca5a5';
-                btn.style.color = '#ef4444';
-                btn.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Not Supported on Device';
-                setTimeout(() => {
-                    btn.innerHTML = originalHTML;
-                    btn.style = '';
-                }, 2000);
-                return; 
-            }
-
-            // Check if user has saved credentials locally
-            const savedCreds = localStorage.getItem('beast_bio_auth');
-            if(!savedCreds) {
-                btn.innerHTML = '<i class="fa-solid fa-circle-info"></i> Login manually once to enable';
-                setTimeout(() => btn.innerHTML = originalHTML, 3000);
-                return;
-            }
-
-            try {
-                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Scanning...';
-                
-                // Simulate WebAuthn Challenge
-                const challenge = new Uint8Array(32);
-                window.crypto.getRandomValues(challenge);
-                const publicKey = {
-                    challenge: challenge,
-                    rp: { name: "LikexFollow" },
-                    user: { id: new Uint8Array(16), name: "User", displayName: "User" },
-                    pubKeyCredParams: [{ alg: -7, type: "public-key" }],
-                    authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
-                    timeout: 60000
-                };
-
-                await navigator.credentials.create({ publicKey });
-
-                // Success Animation
-                btn.style.background = '#dcfce7';
-                btn.style.color = '#16a34a';
-                btn.style.borderColor = '#bbf7d0';
-                btn.innerHTML = '<i class="fa-solid fa-check"></i> Identity Verified!';
-
-                // Decode & Submit
-                setTimeout(() => {
-                    try {
-                        const decoded = atob(savedCreds).split('|||');
-                        document.getElementById('email').value = decoded[0];
-                        document.getElementById('password').value = decoded[1];
-                        
-                        // Add hidden flag for backend
-                        const hiddenInput = document.createElement('input');
-                        hiddenInput.type = 'hidden';
-                        hiddenInput.name = 'bio_auth_success';
-                        hiddenInput.value = '1';
-                        document.getElementById('loginForm').appendChild(hiddenInput);
-                        
-                        document.getElementById('loginForm').submit();
-                    } catch(e) {
-                        location.reload();
-                    }
-                }, 600);
-
-            } catch (e) {
-                // If user cancels or fails
-                btn.style.background = '#fee2e2';
-                btn.style.borderColor = '#fecaca';
-                btn.style.color = '#b91c1c';
-                btn.innerHTML = '<i class="fa-solid fa-xmark"></i> Scan Failed / Cancelled';
-                setTimeout(() => {
-                    btn.innerHTML = originalHTML;
-                    btn.style = '';
-                }, 2000);
-            }
-        }
-
-        // Save Credentials on Successful Manual Login (For next time)
-        document.getElementById('loginForm').addEventListener('submit', (e) => {
-            const u = document.getElementById('email').value;
-            const p = document.getElementById('password').value;
-            // Only save if "Remember Me" is checked for privacy
-            const remember = document.querySelector('input[name="remember_me"]').checked;
-            
-            if(u && p && remember) {
-                // Simple encoding
-                const encoded = btoa(u + '|||' + p);
-                localStorage.setItem('beast_bio_auth', encoded);
-            }
-        });
+        try {localStorage.removeItem('beast_bio_auth');} catch {}
     </script>
 
 </body>

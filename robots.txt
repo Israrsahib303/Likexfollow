@@ -1,7 +1,7 @@
 User-agent: *
 Allow: /
-Allow: /assets/img/favicon.jpg
+Allow: /assets/img/favicon.png
 Disallow: /panel/
 Disallow: /includes/
 
-Sitemap: https://likexfollow.com/sitemap.xml
+Sitemap: https://israrliaqat.com/sitemap.xml

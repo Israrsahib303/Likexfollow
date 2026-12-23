@@ -1,7 +1,8 @@
 <?php
 session_start();
 header('Content-Type: application/json');
-require_once '../includes/db.php'; 
+require_once '../includes/db.php';
+require_once '../includes/wallet.class.php'; 
 
 // 1. Session Auth Check
 if (!isset($_SESSION['user_id'])) {
@@ -102,16 +103,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // 7. TRANSACTION START (Atomic operations)
         $db->beginTransaction();
 
-        // Step A: Deduct Balance
-        $stmt_deduct = $db->prepare("UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?");
-        $stmt_deduct->execute([$monthly_price, $user_id, $monthly_price]);
-
-        if ($stmt_deduct->rowCount() === 0) {
-            $db->rollBack();
-            echo json_encode(['status' => 'error', 'message' => 'Failed to deduct balance. Please refresh and try again.']);
-            exit;
-        }
-
         // Step B: Calculate 1 Month Expiry Date
         $expiry_date = date('Y-m-d H:i:s', strtotime('+1 month'));
 
@@ -129,6 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ]);
 
         // Commit Transaction
+        if (!(new Wallet($db))->addDebit($user_id,$monthly_price,'rent',$db->lastInsertId(),'First rental period')) throw new DomainException('Insufficient balance.');
         $db->commit();
 
         echo json_encode([
