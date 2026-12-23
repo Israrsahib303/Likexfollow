@@ -17,6 +17,13 @@ if (isset($_GET['refresh'])) {
     echo json_encode(['buyer'=>$buyer,'series'=>$activity],JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
+require_once __DIR__.'/../includes/customer_auth.php';
+$needsConfirmation=lfMailReady() && !lfQuery($db,'SELECT is_verified FROM users WHERE id=?',[$uid])->fetchColumn();
+if ($needsConfirmation && $_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['verify_email'])) {
+    $_SESSION['lf_verify_notice']=verifyCsrfToken((string)($_POST['csrf_token']??'')) && lfSendVerification($db,$uid)
+        ?'Check your inbox for a verification link.':'Wait a minute before retrying. Contact support if the email does not arrive.';
+    header('Location: index.php',true,303); exit;
+}
 $links=lfBuyerLinks();
 include '_header.php';
 ?>
@@ -26,6 +33,13 @@ include '_header.php';
 <h1 class="il-heading">Welcome, <?=lfE(explode(' ',trim($buyer['name']))[0])?></h1></div>
 <button class="il-light" data-find type="button"><?=lfIcon('search',18)?> Find a page <kbd>Ctrl K</kbd></button>
 </div>
+<?php if ($needsConfirmation):?>
+<form class="il-note-box il-section-head" style="flex-wrap:wrap;gap:8px;margin-bottom:16px" method="post">
+    <span><?=lfE($_SESSION['lf_verify_notice']??'Confirm your email address to keep your account up to date.')?></span>
+    <input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
+    <button name="verify_email" value="1" class="il-light"><?=lfIcon('send',16)?> Send link</button>
+</form>
+<?php endif;unset($_SESSION['lf_verify_notice']);?>
 <section class="il-wallet" data-enter>
 <div class="il-funds"><span><?=lfIcon('wallet',20)?> Available balance</span>
 <strong data-stat="balance"><?=lfE($buyer['balance'])?></strong>

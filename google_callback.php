@@ -2,6 +2,7 @@
 // google_callback.php - Final Mobile Viewport Fix using JS Redirect
 require_once 'includes/helpers.php';
 require_once 'includes/google_config.php';
+require_once __DIR__.'/includes/customer_auth.php';
 
 // Helper function for secure API calls
 function http_get_secure($url,$token) {
@@ -69,7 +70,7 @@ if ($valid && isset($_GET['code'])) {
                 // --- 🔒 BAN CHECK ---
                 if (isset($user['status']) && $user['status'] === 'banned') {
                     // Use Mobile Redirect function specifically for Popup
-                    mobile_redirect("login.php?banned=1&email=" . urlencode($email));
+                    mobile_redirect("login.php?banned=1");
                 }
                 
                 if ($user['is_admin'] || ($user['role']??'')==='admin') mobile_redirect('boss_login.php');
@@ -79,15 +80,13 @@ if ($valid && isset($_GET['code'])) {
                     $db->prepare("UPDATE users SET google_id = ?, name = COALESCE(name, ?) WHERE id = ?")->execute([$google_id, $name, $user['id']]);
                 }
                 
-                $_SESSION['user_id'] = $user['id'];
-                $_SESSION['email'] = $user['email'];
-                $_SESSION['is_admin'] = $user['is_admin'];
-                $_SESSION['role'] = $user['role'] ?? ($user['is_admin'] ? 'admin' : 'user');
-                
-                // Safe Mobile Redirect
-                $target = $user['is_admin'] ? 'panel/index.php' : 'user/index.php';
-                mobile_redirect($target);
-
+                if ($user['two_step_auth']) {
+                    try { lfSendCode($db,(int)$user['id'],'login'); }
+                    catch (DomainException $e) { mobile_redirect('login.php?error=otp_mail'); }
+                    mobile_redirect('verify_login.php');
+                }
+                lfEnterCustomer($db,$user);
+                mobile_redirect('user/index.php');
             } else {
                 // USER NEW -> REGISTER
                 $random_pass = bin2hex(random_bytes(8)); 

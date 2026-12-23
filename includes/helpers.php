@@ -103,9 +103,10 @@ function sendEmail($to_email, $to_name, $subject, $body) {
         $mail->Username   = $settings['smtp_user'];
         $mail->Password   = $settings['smtp_pass'];
         $mail->SMTPSecure = $settings['smtp_secure'] ?? PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Port       = (int)$settings['smtp_port'] ?? 587;
+        $mail->Port       = (int)($settings['smtp_port']??587);
+        $mail->Timeout    = 12;
 
-        $mail->setFrom($settings['smtp_from_email'] ?? $settings['smtp_user'], $settings['smtp_from_name'] ?? $settings['site_name']);
+        $mail->setFrom($settings['smtp_from_email'] ?? $settings['smtp_user'], $settings['smtp_from_name'] ?? lfBrand()['site_name']);
         $mail->addAddress($to_email, $to_name);
 
         $mail->isHTML(true);

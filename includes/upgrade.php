@@ -29,6 +29,9 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
             'promo_codes'=>['expires_at'=>'DATETIME'],
             'admin_logs'=>['browser'=>"VARCHAR(100) DEFAULT 'Unknown'",'os'=>"VARCHAR(50) DEFAULT 'Unknown'"],
             'users'=>[
+                'username'=>'VARCHAR(150)','timezone'=>"VARCHAR(64) DEFAULT 'Asia/Karachi'",
+                'two_step_auth'=>'TINYINT NOT NULL DEFAULT 0','mail_code_sent_at'=>'DATETIME',
+                'verification_sent_at'=>'DATETIME','remember_expires_at'=>'DATETIME',
                 'custom_rate'=>'DECIMAL(5,2) NOT NULL DEFAULT 0','admin_note'=>'TEXT','status'=>"ENUM('active','banned') DEFAULT 'active'",
                 'last_login'=>'DATETIME','last_ip'=>'VARCHAR(50)','is_verified_badge'=>'TINYINT DEFAULT 0',
                 'is_verified'=>'TINYINT DEFAULT 0','verification_token'=>'VARCHAR(100)','ban_reason'=>'TEXT',

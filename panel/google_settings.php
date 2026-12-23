@@ -1,108 +1,60 @@
 <?php
-include '_header.php';
-
-$success = '';
-$error = '';
-
-// --- SAVE SETTINGS ---
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $google_login = isset($_POST['google_login']) ? '1' : '0';
-    $client_id = trim($_POST['client_id']);
-    $client_secret = trim($_POST['client_secret']);
-
+require_once __DIR__.'/../includes/helpers.php';
+require_once __DIR__.'/../includes/iron_core.php';
+requireAdmin();
+activateIronCore();
+if (!hasPermission('access_settings')) { http_response_code(403);exit; }
+$feedback='';
+if ($_SERVER['REQUEST_METHOD']==='POST') {
     try {
-        $stmt = $db->prepare("INSERT INTO settings (setting_value,setting_key) VALUES (?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");
-        $stmt->execute([$google_login, 'google_login']);
-        $stmt->execute([$client_id, 'google_client_id']);
-        $stmt->execute([$client_secret, 'google_client_secret']);
-        
-        // Update Global Var
-        $GLOBALS['settings']['google_login'] = $google_login;
-        $GLOBALS['settings']['google_client_id'] = $client_id;
-        $GLOBALS['settings']['google_client_secret'] = $client_secret;
-
-        $success = "Settings saved successfully!";
-    } catch (Exception $e) {
-        $error = "Error: " . $e->getMessage();
+        if (!verifyCsrfToken((string)($_POST['csrf_token']??''))) throw new DomainException('Refresh this page before saving.');
+        $enabled=isset($_POST['google_login']);
+        $id=trim((string)($_POST['client_id']??''));
+        $secret=trim((string)($_POST['client_secret']??''));
+        $remove=isset($_POST['remove']);
+        if ($remove) { $enabled=false; $id=''; $secret=''; }
+        if ($id!=='' && !preg_match('/^[A-Za-z0-9._-]{1,230}\.apps\.googleusercontent\.com$/D',$id))
+            throw new DomainException('Enter the full web application client ID.');
+        if (!$remove && $secret==='' && $id===($GLOBALS['settings']['google_client_id']??'')) $secret=$GLOBALS['settings']['google_client_secret']??'';
+        if (($enabled || $id!=='' || $secret!=='') && (!$id || !$secret || strlen($secret)>1024))
+            throw new DomainException('Enter the matching client ID and secret together.');
+        lfAtomic($db,function() use ($db,$id,$secret,$enabled) {
+            foreach (['google_login'=>(int)$enabled,'google_client_id'=>$id,'google_client_secret'=>$secret] as $k=>$v)
+                lfQuery($db,"INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)",[$k,$v]);
+        });
+        logActivity('settings',$enabled?'Google sign-in enabled':'Google sign-in disabled');
+        $_SESSION['google_saved']=true;
+        header('Location: google_settings.php',true,303);exit;
+    } catch (Throwable $e) {
+        $feedback=$e instanceof DomainException?$e->getMessage():'Could not update sign-in settings.';
     }
 }
-
-// Fetch Current Values
-$g_enabled = $GLOBALS['settings']['google_login'] ?? '0';
-$g_id = $GLOBALS['settings']['google_client_id'] ?? '';
-$g_secret = $GLOBALS['settings']['google_client_secret'] ?? '';
-
-// Auto-detect Redirect URI for Display
-$protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http";
-$redirect_uri = rtrim(SITE_URL,'/') . '/google_callback.php';
+$id=$GLOBALS['settings']['google_client_id']??'';
+$stored=!empty($GLOBALS['settings']['google_client_secret']);
+$on=$stored && $id!=='' && ($GLOBALS['settings']['google_login']??'')==='1';
+$callback=lfBase('google_callback.php');
+include '_header.php';
 ?>
-
-<div class="container-fluid" style="padding:30px;">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 style="font-weight:800; color:#1f2937; margin:0;">🔑 Google Login Settings</h2>
-            <p style="color:#6b7280; margin:0;">Manage Sign in with Google configuration.</p>
-        </div>
-    </div>
-
-    <?php if ($success): ?><div class="alert alert-success"><?= $success ?></div><?php endif; ?>
-    <?php if ($error): ?><div class="alert alert-danger"><?= $error ?></div><?php endif; ?>
-
-    <div class="card border-0 shadow-sm" style="border-radius:16px; padding:20px;">
-        <form method="POST">
-            
-            <div class="form-check form-switch mb-4" style="background:#f0fdf4; padding:15px 20px 15px 50px; border-radius:10px; border:1px solid #bbf7d0;">
-                <input class="form-check-input" type="checkbox" id="google_login" name="google_login" style="width: 50px; height: 25px; margin-left: -40px;" <?= $g_enabled == '1' ? 'checked' : '' ?>>
-                <label class="form-check-label fw-bold ms-2" for="google_login" style="font-size:1.1rem; color:#166534;">Enable Sign in with Google</label>
-            </div>
-
-            <div class="row g-4">
-                <div class="col-md-12">
-                    <label class="form-label fw-bold">Redirect URI (Copy this to Google Console)</label>
-                    <div class="input-group">
-                        <input type="text" class="form-control bg-light" value="<?= $redirect_uri ?>" readonly id="redirectUrl">
-                        <button class="btn btn-outline-secondary" type="button" onclick="copyUrl()">Copy</button>
-                    </div>
-                    <small class="text-muted">Paste this exact URL in "Authorized redirect URIs" in Google Cloud Console.</small>
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label fw-bold">Client ID</label>
-                    <input type="text" name="client_id" class="form-control" value="<?= $g_id ?>" placeholder="xxxxxxxx.apps.googleusercontent.com" required>
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label fw-bold">Client Secret</label>
-                    <input type="text" name="client_secret" class="form-control" value="<?= $g_secret ?>" placeholder="GOCSPX-xxxxxxx" required>
-                </div>
-            </div>
-
-            <div class="mt-4">
-                <button type="submit" class="btn btn-primary px-5 py-2 fw-bold">💾 Save Settings</button>
-            </div>
-        </form>
-    </div>
-    
-    <div class="mt-4 p-3" style="background:#fff; border-radius:16px; border:1px solid #e5e7eb;">
-        <h5 class="fw-bold">❓ How to setup?</h5>
-        <ol style="color:#4b5563; line-height:1.6;">
-            <li>Go to <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a>.</li>
-            <li>Create a new Project & go to <b>APIs & Services > Credentials</b>.</li>
-            <li>Create <b>OAuth Client ID</b> (Application Type: Web application).</li>
-            <li>Add your website URL in "Authorized JavaScript origins".</li>
-            <li>Add the <b>Redirect URI</b> (from above) in "Authorized redirect URIs".</li>
-            <li>Copy <b>Client ID</b> & <b>Client Secret</b> and paste them here.</li>
-        </ol>
-    </div>
+<section class="il-wrap il-work-list">
+<div class="il-section-head"><h1 class="il-heading">Google sign-in</h1><?=lfIcon('shield',22)?></div>
+<?php if ($feedback):?><p class="il-note-box" role="alert"><?=lfE($feedback)?></p>
+<?php elseif (!empty($_SESSION['google_saved'])):unset($_SESSION['google_saved']);?><p class="il-note-box" role="status">Settings saved.</p><?php endif;?>
+<div class="il-panel">
+    <span class="il-kicker"><?=$on?'Enabled':'Off'?></span>
+    <h2>Authorized redirect URI</h2>
+    <p>Add this exact address to your web application client in Google Cloud. Review it again after a domain change.</p>
+    <code style="overflow-wrap:anywhere;color:var(--il-tone)"><?=lfE($callback)?></code>
 </div>
-
-<script>
-function copyUrl() {
-    var copyText = document.getElementById("redirectUrl");
-    copyText.select();
-    document.execCommand("copy");
-    alert("URL Copied! Paste this in Google Cloud Console.");
-}
-</script>
-
-<?php include '_footer.php'; ?>
+<form class="il-panel il-form" method="post">
+    <input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
+    <label>Client ID<input name="client_id" value="<?=lfE($id)?>" autocomplete="off"></label>
+    <label>Client secret<input type="password" name="client_secret" autocomplete="new-password" placeholder="<?=$stored?'Leave blank to keep the current secret':'Enter the client secret'?>"></label>
+    <label><input type="checkbox" name="google_login" value="1" <?=$on?'checked':''?>> Show Google on customer sign-in and registration</label>
+    <p class="il-note">Verify the connection by signing in from a separate browser. Staff with administrator access use the administrator sign-in page.</p>
+    <div class="il-actions">
+        <button class="il-action" type="submit">Save changes</button>
+        <?php if ($stored):?><button class="il-light" name="remove" value="1" onclick="return confirm('Turn off Google sign-in and remove the saved credentials?')">Disconnect</button><?php endif;?>
+    </div>
+</form>
+</section>
+<?php include '_footer.php';

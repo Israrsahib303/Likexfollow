@@ -1,5 +1,6 @@
 <?php
 include '_header.php';
+require_once __DIR__.'/../includes/customer_auth.php';
 
 $error = '';
 $success = '';
@@ -35,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_profile'])) {
             $current_timezone = $timezone;
             $success = 'Profile information updated successfully!';
         } catch (PDOException $e) {
-            $error = 'Error updating profile. Ensure columns (name, username, timezone) exist in DB.';
+            $error = 'Could not save your profile. Check your details and try again.';
         }
     }
 }
@@ -56,11 +57,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_password'])) {
 
         if ($new_pass !== $confirm_pass) {
             $error = 'New passwords do not match.';
-        } elseif (strlen($new_pass) < 6) {
-            $error = 'Password must be at least 6 characters.';
+        } elseif (mb_strlen($new_pass)<10 || strlen($new_pass)>72) {
+            $error = 'Use at least 10 characters and at most 72 bytes.';
         } elseif (password_verify($current_pass, $user_pass['password_hash'])) {
             $new_hash = password_hash($new_pass, PASSWORD_DEFAULT);
-            $db->prepare("UPDATE users SET password_hash = ? WHERE id = ?")->execute([$new_hash, $user_id]);
+            $db->prepare("UPDATE users SET password_hash=?,remember_token=NULL,remember_expires_at=NULL WHERE id=?")->execute([$new_hash, $user_id]);
             $success = 'Password updated successfully!';
         } else {
             $error = 'Incorrect current password.';
@@ -86,20 +87,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['generate_api_key'])) {
     }
 }
 
-// --- 4. Two-Step Authentication (2FA) Logic ---
-if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_2fa'])) {
-    if (!verifyCsrfToken($_POST['csrf_token'] ?? '')) {
-        $error = 'Security Token Mismatch. Please refresh page.';
-    } else {
-        $new_2fa_status = isset($_POST['two_step_auth']) ? 1 : 0;
-        try {
-            $db->prepare("UPDATE users SET two_step_auth = ? WHERE id = ?")->execute([$new_2fa_status, $user_id]);
-            $two_step_auth = $new_2fa_status;
-            $success = $new_2fa_status ? 'Two-Step Authentication Enabled!' : 'Two-Step Authentication Disabled!';
-        } catch (PDOException $e) {
-            $error = 'Error updating 2FA settings. Ensure column (two_step_auth) exists in DB.';
-        }
-    }
+if (isset($_SESSION['profile_notice'])) {
+    $success=$_SESSION['profile_notice'];unset($_SESSION['profile_notice']);
 }
 ?>
 
@@ -425,31 +414,15 @@ input:checked + .slider:before { transform: translateX(24px); }
                     </div>
                 </div>
 
-                <form method="POST" id="form-2fa" style="display: flex; flex-direction: column; height: 100%;">
-                    <input type="hidden" name="csrf_token" value="<?php echo generateCsrfToken(); ?>">
-                    <input type="hidden" name="update_2fa" value="1">
-                    
-                    <div class="toggle-wrapper">
-                        <div class="toggle-text">
-                            <h4>Enable 2FA Protection</h4>
-                            <p>Require an email code when logging in.</p>
-                        </div>
-                        <label class="switch">
-                            <input type="checkbox" name="two_step_auth" onchange="document.getElementById('form-2fa').submit();" <?php echo $two_step_auth ? 'checked' : ''; ?>>
-                            <span class="slider"></span>
-                        </label>
-                    </div>
-
-                    <div style="text-align: center; margin-top: 10px;">
-                        <img src="https://cdn-icons-png.flaticon.com/512/6314/6314985.png" alt="2FA Shield" style="width: 120px; opacity: 0.8; margin-bottom: 20px;">
-                        <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.5;">
-                            When enabled, we will send a secure 6-digit OTP code to your registered email address every time you attempt to log in from a new device.
-                        </p>
-                    </div>
-                    
-                    <button type="button" class="btn-save btn-outline" style="cursor: default; background: transparent; border-color: transparent;">
-                        <?php echo $two_step_auth ? '<i class="fa-solid fa-lock"></i> Account is Protected' : ''; ?>
-                    </button>
+                <form method="POST" id="form-2fa" action="../verify_login.php">
+                    <input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
+                    <input type="hidden" name="change" value="<?=$two_step_auth?'disable':'enable'?>">
+                    <div class="il-badge"><?=lfIcon('shield',24)?></div>
+                    <p class="il-note-box"><?=$two_step_auth?'Two-step sign-in is on':'Two-step sign-in is off'?></p>
+                    <p>A six-digit email code confirms each sign-in and any change to this setting. Remember me is disabled while two-step sign-in is on.</p>
+                    <?php if (lfMailReady()):?>
+                        <button class="il-action" type="submit" style="margin-top:12px"><?=$two_step_auth?'Turn off':'Turn on'?> with email code</button>
+                    <?php else:?><p class="il-note">Ask the administrator to configure email delivery first.</p><?php endif;?>
                 </form>
             </div>
 

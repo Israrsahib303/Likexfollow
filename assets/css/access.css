@@ -1,0 +1,40 @@
+/* Sign-in and registration */
+.il-site[data-area=auth] body.il-auth{min-height:100vh;min-height:100svh;height:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:76px 16px 44px;margin:0;isolation:isolate;position:relative;color:var(--il-ink);font-family:var(--il-font)}
+.il-site .il-auth *{font-family:var(--il-font);box-sizing:border-box}
+.il-site .il-auth .il-air{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;background:linear-gradient(155deg,transparent 40%,var(--il-glow) 125%)}
+.il-site .il-auth .il-air:after,.il-site .il-auth .il-air:before{content:"";position:absolute;width:clamp(290px,49vw,610px);aspect-ratio:1;border-radius:48% 52% 62% 38%;background:radial-gradient(ellipse at 44% 50%,color-mix(in srgb,var(--il-accent) 22%,transparent),transparent 72%);border:1px solid var(--il-rule);box-shadow:0 0 0 22px color-mix(in srgb,var(--il-accent) 7%,transparent),0 0 0 23px var(--il-rule),0 0 0 48px color-mix(in srgb,var(--il-accent) 4%,transparent),0 0 0 49px var(--il-rule);animation:il-drift 23s ease-in-out infinite alternate}
+.il-site .il-auth .il-air:before{left:-15%;top:-17%}
+.il-site .il-auth .il-air:after{right:-16%;bottom:-15%;animation-direction:alternate-reverse}
+@keyframes il-drift{from{transform:translate3d(-3%,-2%,0) rotate(-8deg)}to{transform:translate3d(12%,9%,0) rotate(76deg)}}
+.il-site .il-auth .auth-home{position:absolute;display:inline-flex;align-items:center;gap:7px;top:16px;left:16px;min-height:39px;background:var(--il-paper);border:1px solid var(--il-rule);border-radius:25px;box-shadow:var(--il-shadow);font-size:13px;font-weight:650;text-decoration:none;color:var(--il-tone);padding:6px 14px}
+.il-site .il-auth :is(.login-card,.register-card){border:1px solid var(--il-rule);border-radius:calc(var(--il-r) + 5px)!important;box-shadow:0 26px 74px color-mix(in srgb,var(--il-deep) 14%,transparent),inset 0 1px 1px #ffffff28!important;padding:clamp(21px,5vw,34px);max-width:425px;background:color-mix(in srgb,var(--il-paper) 93%,transparent)!important;backdrop-filter:blur(24px);animation:il-welcome .55s var(--il-curve) both;overflow:visible}
+@keyframes il-welcome{from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:translateY(0)}}
+.il-site .il-auth :is(.header,.card-header){text-align:left;margin:0 0 24px}
+.il-site .il-auth .il-auth-brand .il-wordmark{font-size:20px}
+.il-site .il-auth h1{font-size:clamp(27px,6vw,36px);line-height:1.16;letter-spacing:-.052em;color:var(--il-ink);margin:24px 0 6px}
+.il-site .il-auth .register-card h1{margin-top:15px}
+.il-site .il-auth :is(.welcome-text,.subtitle,.footer,.card-footer,.remember-label){font-size:14px;color:var(--il-muted)!important;line-height:1.55}
+.il-site .il-auth :is(.footer,.card-footer){margin:22px 0 0;text-align:center}
+.il-site .il-auth :is(.forgot-link,.card-footer a,.footer a){color:var(--il-tone)!important;text-decoration:none;font-weight:650}
+.il-site .il-auth :is(.form-input,.clean-input,.captcha-input){font-size:16px;border:1px solid var(--il-rule)!important;border-radius:min(15px,var(--il-r));background:var(--il-canvas)!important;color:var(--il-ink)!important;min-height:50px;max-width:100%}
+.il-site .il-auth :is(.form-input,.clean-input){padding-inline:45px 12px}
+.il-site .il-auth :is(.form-input,.clean-input)[name^=password]{padding-right:49px}
+.il-site .il-auth :is(.form-input,.clean-input,.captcha-input):focus{border-color:var(--il-tone)!important;box-shadow:0 0 0 4px var(--il-glow)}
+.il-site .il-auth :is(.form-group,.input-group){position:relative;display:block}
+.il-site .il-auth :is(.input-icon,.field-icon){display:grid;place-items:center;color:var(--il-tone)!important;background:none!important;box-shadow:none!important;z-index:1;pointer-events:none}
+.il-site .il-auth .field-icon{left:9px}
+.il-site .il-auth .il-eye{position:absolute;top:50%;right:4px;display:grid;place-items:center;width:42px;height:42px;transform:translateY(-50%);border:0;border-radius:12px;background:none;color:var(--il-muted);cursor:pointer}
+.il-site .il-auth .il-eye:is(:hover,[aria-pressed=true]){background:var(--il-glow);color:var(--il-tone)}
+.il-eye[aria-pressed=true] svg:first-child,.il-eye[aria-pressed=false] svg:last-child{display:none}
+.il-site .il-auth :is(.btn-primary,.btn-main){width:100%;display:flex;align-items:center;justify-content:center;gap:10px;border:0;min-height:50px;padding:12px;color:white!important;box-shadow:0 9px 20px color-mix(in srgb,var(--il-primary) 22%,transparent);font-size:16px;background:var(--il-grad)!important;border-radius:min(15px,var(--il-r))}
+.il-site .il-auth .btn-primary svg{transition:transform .23s}
+.il-site .il-auth .btn-primary:hover svg{transform:translateX(4px)}
+.il-site .il-auth .options-row{gap:10px;flex-wrap:wrap;margin:14px 0 21px}
+.il-site .il-auth :is(.remember-label,.forgot-link){font-size:13px}
+.il-site .il-auth :is(.math-box,.btn-google,.divider span){color:var(--il-ink)!important;background:var(--il-paper)!important}
+.il-site .il-auth :is(.divider,.btn-google){border-color:var(--il-rule)}
+.il-site .il-auth .math-box{border:1px solid var(--il-rule)}
+.il-site .il-auth .form-group:before,.il-site .il-auth .form-group:after{display:none}
+.il-site .il-auth .error-msg{overflow-wrap:anywhere}
+@media(max-width:350px){.il-site[data-area=auth] body.il-auth{padding-inline:11px}.il-site .il-auth :is(.login-card,.register-card){padding:18px}}
+

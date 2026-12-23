@@ -60,6 +60,9 @@ function lfLogo(): string {
 }
 function lfIcon(string $name,int $size=22): string {
     static $paths=[
+        'eye'=>'M2 12q10-16 20 0-10 16-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+        'eye-off'=>'M3 3l18 18M9 5q7-2 13 7l-3 4M6 7q-2 2-4 5 6 9 14 7M10 10a3 3 0 0 0 4 4',
+        'mail'=>'M3 5h18v14H3ZM3 6l9 7 9-7',
         'palette'=>'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3-1-2 .2-3 2-3h2c3 0 4-2 4-4 0-4-4-8-9-8ZM7 12h.4M9 8h.4M13 7h.4M17 10h.4',
         'globe'=>'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18Z',
         'sliders'=>'M3 7h6m4 0h8M3 17h10m4 0h4M9 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',

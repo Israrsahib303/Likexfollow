@@ -2,7 +2,7 @@
 // File: register.php - Premium Signup with WhatsApp Trap for Google Users
 
 ob_start(); // Buffering start for header redirects
-if (session_status() === PHP_SESSION_NONE) session_start();
+
 
 require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/db.php'; // Ensure DB connection is active
@@ -12,6 +12,7 @@ if (file_exists(__DIR__ . '/includes/google_config.php')) {
 }
 
 require_once __DIR__.'/includes/meta.php';
+require_once __DIR__.'/includes/customer_auth.php';
 if (isset($_GET['product']) && (int)$_GET['product']>0) {
     $_SESSION['lf_intent']=['product'=>(int)$_GET['product'],'until'=>time()+900];
 }
@@ -53,7 +54,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     if (isset($_POST['google_final_step']) && isset($_SESSION['new_google_user_data'])) {
         $phone = sanitize($_POST['phone']);
         
-        if (empty($phone)) {
+        if (!verifyCsrfToken((string)($_POST['csrf_token']??''))) {
+            $error='Refresh the page before continuing.';
+        } elseif (empty($phone)) {
             $error = 'Please enter your WhatsApp number to continue.';
             $show_whatsapp_popup = true;
         } else {
@@ -89,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     $error = "Registration failed. Please try again.";
                 }
             } catch (Exception $e) {
-                $error = "System Error: " . $e->getMessage();
+                $error='Registration could not be completed. Try again.';
             }
         }
     }
@@ -105,15 +108,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
         // Security & Validation
         if ($user_math_ans !== $math_solution) {
-            $error = '⚠️ Incorrect Math Answer. Please try again.';
-            $_SESSION['math_num1'] = rand(1, 9); 
-            $_SESSION['math_num2'] = rand(1, 9);
+            $error = 'Incorrect Math Answer. Please try again.';
+            $num1=$_SESSION['math_num1']=random_int(1,9);
+            $num2=$_SESSION['math_num2']=random_int(1,9);
         }
         elseif (!verifyCsrfToken($csrf_token)) {
             $error = 'Security check failed. Please refresh.';
         }
         elseif (preg_match('/(http|www|\.com|💳|\*|\$|RUB|BAM|link)/i', $name)) {
-            $error = '⚠️ Spam detected in name. Please use your real name.';
+            $error = 'Spam detected in name. Please use your real name.';
         }
         elseif (empty($name) || empty($email) || empty($phone) || empty($password) || empty($password_confirm)) {
             $error = 'Please fill in all fields, including WhatsApp number.';
@@ -124,8 +127,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         elseif ($password !== $password_confirm) {
             $error = 'Passwords do not match.';
         } 
-        elseif (strlen($password) < 6) {
-            $error = 'Password must be at least 6 characters long.';
+        elseif (mb_strlen($password)<10 || strlen($password)>72) {
+            $error = 'Use at least 10 characters and at most 72 bytes.';
         } 
         else {
             try {
@@ -137,18 +140,23 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 } else {
                     // Create Account
                     $password_hash = password_hash($password, PASSWORD_DEFAULT);
-                    $verification_token = bin2hex(random_bytes(32)); 
+                    $verification_token=null;
                     
-                    $stmt = $db->prepare("INSERT INTO users (name, email, phone, password_hash, is_admin, created_at, is_verified, verification_token) VALUES (?, ?, ?, ?, 0, NOW(), 1, ?)");
+                    $stmt = $db->prepare("INSERT INTO users (name, email, phone, password_hash, is_admin, created_at, is_verified, verification_token) VALUES (?, ?, ?, ?, 0, NOW(), 0, ?)");
                     
                     if ($stmt->execute([$name, $email, $phone, $password_hash, $verification_token])) {
                         
-                        $new_user_id = $db->lastInsertId();
+                        $new_user_id = (int)$db->lastInsertId();
+                        session_regenerate_id(true);
                         $_SESSION['user_id'] = $new_user_id;
                         $_SESSION['email'] = $email;
                         $_SESSION['name'] = $name;
                         $_SESSION['is_admin'] = 0; 
                         
+                        if (lfMailReady()) {
+                            $sent=lfSendVerification($db,$new_user_id);
+                            $_SESSION['lf_verify_notice']=$sent?'Check your inbox for the verification link.':'Could not send a verification email. Try again in a minute.';
+                        }
                         unset($_SESSION['math_num1']);
                         unset($_SESSION['math_num2']);
 
@@ -160,7 +168,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     }
                 }
             } catch (PDOException $e) {
-                $error = 'Database Error: ' . $e->getMessage();
+                $error='Account creation could not be completed. Try again.';
             }
         }
     }
@@ -349,23 +357,25 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     </style>
 <link rel="stylesheet" href="<?=lfE(lfAsset('assets/css/lf.css'))?>">
     <script defer src="<?=lfE(lfAsset('assets/js/lf.js'))?>"></script>
-<?php  if(defined('SITE_URL')) lfDesignHead('auth'); ?></head>
-<body>
+<?php lfDesignHead('auth'); ?>
+<link rel="stylesheet" href="<?=lfE(lfAsset('assets/css/access.css'))?>">
+<script defer src="<?=lfE(lfAsset('assets/js/access.js'))?>"></script>
+</head>
+<body class="il-auth">
+    <div class="il-air" aria-hidden="true"></div>
+    <template id="il-eye-icons"><?=lfIcon('eye',19)?><?=lfIcon('eye-off',19)?></template>
+    <a href="./" class="auth-home"><?=lfIcon('home',16)?> Home</a>
 
     <div class="register-card">
         
         <div class="card-header">
             <a href="./" class="il-auth-brand"><?=lfLogo()?></a>
-            <p class="subtitle">
-                <?php 
-                $subtitle_txt = "Join our community in seconds";
-                echo function_exists('auto_spider_link') ? auto_spider_link($subtitle_txt, $db) : $subtitle_txt;
-                ?>
-            </p>
+            <h1>Create your account</h1>
+            <p class="subtitle">Use at least 10 characters for your password.</p>
         </div>
 
         <?php if ($error): ?>
-            <div class="alert alert-error"><i class="fa-solid fa-triangle-exclamation"></i> <?= $error ?></div>
+            <div class="alert alert-error"><i class="fa-solid fa-triangle-exclamation"></i> <?=lfE($error)?></div>
         <?php elseif ($success): ?>
             <div class="alert alert-success"><i class="fa-solid fa-check"></i> <?= $success ?></div>
         <?php endif; ?>
@@ -374,35 +384,34 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             <input type="hidden" name="csrf_token" value="<?php echo generateCsrfToken(); ?>">
 
             <div class="input-group">
-                <div class="field-icon"><i class="fa-solid fa-user"></i></div>
-                <input type="text" name="name" id="inp-name" class="clean-input" placeholder="Enter your name..." value="<?php echo sanitize($name); ?>" required>
+                <div class="field-icon"><?=lfIcon('user',18)?></div>
+                <input type="text" aria-label="Full name" autocomplete="name" name="name" id="inp-name" class="clean-input" placeholder="Full name" value="<?php echo sanitize($name); ?>" required>
             </div>
 
             <div class="input-group">
-                <div class="field-icon"><i class="fa-solid fa-envelope"></i></div>
-                <input type="email" name="email" id="inp-email" class="clean-input" placeholder="Enter your email..." value="<?php echo sanitize($email); ?>" required>
+                <div class="field-icon"><?=lfIcon('mail',18)?></div>
+                <input type="email" aria-label="Email address" autocomplete="email" name="email" id="inp-email" class="clean-input" placeholder="Email address" value="<?php echo sanitize($email); ?>" required>
             </div>
 
             <div class="input-group wa-field">
-                <div class="field-icon"><i class="fa-brands fa-whatsapp"></i></div>
-                <input type="text" name="phone" id="inp-phone" class="clean-input" placeholder="Enter WhatsApp number..." value="<?php echo sanitize($phone); ?>" required>
+                <div class="field-icon"><?=lfIcon('message',18)?></div>
+                <input type="tel" aria-label="WhatsApp number" autocomplete="tel" name="phone" id="inp-phone" class="clean-input" placeholder="WhatsApp number" value="<?php echo sanitize($phone); ?>" required>
             </div>
 
             <div class="input-group">
-                <div class="field-icon"><i class="fa-solid fa-lock"></i></div>
-                <input type="password" name="password" id="inp-pass" class="clean-input" placeholder="Create password..." required>
+                <div class="field-icon"><?=lfIcon('lock',18)?></div>
+                <input type="password" aria-label="New password" autocomplete="new-password" minlength="10" name="password" id="inp-pass" class="clean-input" placeholder="New password" required>
             </div>
 
             <div class="input-group">
-                <div class="field-icon"><i class="fa-solid fa-shield-halved"></i></div>
-                <input type="password" name="password_confirm" class="clean-input" placeholder="Confirm password..." required>
+                <div class="field-icon"><?=lfIcon('shield',18)?></div>
+                <input type="password" aria-label="Confirm password" autocomplete="new-password" minlength="10" name="password_confirm" class="clean-input" placeholder="Confirm password" required>
             </div>
 
             <div class="captcha-row">
                 <div class="math-box"><?php echo $num1; ?> + <?php echo $num2; ?> = ?</div>
                 <div class="math-input-wrap">
-                    <input type="number" name="math_ans" id="inp-math" class="captcha-input" placeholder="Answer" required>
-                    <i id="math-val-icon" class="fa-solid validation-icon"></i>
+                    <input type="number" name="math_ans" id="inp-math" aria-label="Answer to the math question" class="captcha-input" placeholder="Answer" required>
                 </div>
             </div>
 
@@ -414,8 +423,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         <?php if (function_exists('getGoogleLoginUrl') && $gUrl = getGoogleLoginUrl()): ?>
             <div class="divider"><span>OR CONTINUE WITH</span></div>
             <a href="<?=lfE($gUrl)?>" class="btn-google">
-                <img src="https://www.svgrepo.com/show/475656/google-color.svg" width="18" alt="G"> 
-                Google
+                <img src="https://www.svgrepo.com/show/475656/google-color.svg" width="18" alt=""> Sign up with Google
             </a>
         <?php endif; ?>
 
@@ -434,10 +442,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             <p style="color:#64748b; margin-bottom:15px; font-size:0.9rem;">Confirm WhatsApp for order updates.</p>
 
             <form action="register.php" method="POST">
-                <input type="hidden" name="google_final_step" value="1">
+                <input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>"><input type="hidden" name="google_final_step" value="1">
                 <div class="input-group wa-field" style="text-align:left;">
-                    <div class="field-icon"><i class="fa-brands fa-whatsapp"></i></div>
-                    <input type="text" name="phone" class="clean-input" placeholder="+1 234 567 890" style="background:#f0fdf4; border-color:#25D366;" required autofocus>
+                    <div class="field-icon"><?=lfIcon('message',18)?></div>
+                    <input type="tel" aria-label="WhatsApp number" autocomplete="tel" name="phone" class="clean-input" placeholder="+1 234 567 890" style="background:#f0fdf4; border-color:#25D366;" required autofocus>
                 </div>
                 <button type="submit" class="btn-main" style="background:#25D366; box-shadow:none; margin-top:5px;">
                     Confirm & Finish
@@ -446,114 +454,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         </div>
     </div>
     <?php endif; ?>
-
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            
-            // --- 1. SMART TYPING ANIMATION ---
-            const animConfig = [
-                { id: 'inp-name',  text: 'Enter your name...' },
-                { id: 'inp-email', text: 'Enter your email...' },
-                { id: 'inp-phone', text: 'Enter WhatsApp number...' },
-                { id: 'inp-pass',  text: 'Create password...' }
-            ];
-
-            let currentFieldIndex = 0;
-            let charIndex = 0;
-            let isDeleting = false;
-            let timer = null;
-            let activeElementId = null;
-
-            document.addEventListener('focus', (e) => { activeElementId = e.target.id; }, true);
-            document.addEventListener('blur', () => { activeElementId = null; }, true);
-
-            document.addEventListener('input', (e) => {
-                if(animConfig[currentFieldIndex] && e.target.id === animConfig[currentFieldIndex].id) {
-                    clearTimeout(timer);
-                    e.target.setAttribute('placeholder', '');
-                    moveToNextField();
-                }
-            }, true);
-
-            function moveToNextField() {
-                let found = -1;
-                for(let i = 0; i < animConfig.length; i++) {
-                    const el = document.getElementById(animConfig[i].id);
-                    if(el && el.value.length === 0 && el.id !== document.activeElement.id) {
-                        found = i;
-                        break;
-                    }
-                }
-                if(found !== -1) {
-                    currentFieldIndex = found;
-                    charIndex = 0;
-                    isDeleting = false;
-                    typeWriter();
-                } else {
-                    clearTimeout(timer);
-                }
-            }
-
-            function typeWriter() {
-                const currentObj = animConfig[currentFieldIndex];
-                if(!currentObj) return;
-
-                const inputEl = document.getElementById(currentObj.id);
-                if(!inputEl) return;
-                if(document.activeElement === inputEl) return;
-                if(inputEl.value.length > 0) { moveToNextField(); return; }
-
-                const fullText = currentObj.text;
-                let currentText = fullText.substring(0, charIndex);
-                inputEl.setAttribute('placeholder', currentText + '|');
-
-                let typeSpeed = 80;
-                if (isDeleting) { charIndex--; typeSpeed = 40; } else { charIndex++; }
-
-                if (!isDeleting && charIndex === fullText.length + 1) {
-                    isDeleting = true; typeSpeed = 1200;
-                } else if (isDeleting && charIndex === 0) {
-                    isDeleting = false; typeSpeed = 300;
-                }
-                timer = setTimeout(typeWriter, typeSpeed);
-            }
-            moveToNextField();
-
-
-            // --- 2. MATH VALIDATION LOGIC ---
-            const mathInp = document.getElementById('inp-math');
-            const mathIcon = document.getElementById('math-val-icon');
-            const solution = <?php echo $math_solution; ?>; // PHP Value to JS
-
-            mathInp.addEventListener('input', function() {
-                const val = parseInt(this.value);
-                
-                if (val === solution) {
-                    // CORRECT: Green Tick Animation
-                    this.style.borderColor = '#25D366';
-                    this.style.backgroundColor = '#f0fdf4';
-                    mathIcon.className = 'fa-solid fa-circle-check validation-icon';
-                    mathIcon.style.color = '#25D366';
-                    mathIcon.style.transform = 'translateY(-50%) scale(1)';
-                } 
-                else if (this.value.length > 0) {
-                    // WRONG: Red Alert
-                    this.style.borderColor = '#ef4444';
-                    this.style.backgroundColor = '#fef2f2';
-                    mathIcon.className = 'fa-solid fa-circle-xmark validation-icon';
-                    mathIcon.style.color = '#ef4444';
-                    mathIcon.style.transform = 'translateY(-50%) scale(1)';
-                } 
-                else {
-                    // EMPTY: Reset
-                    this.style.borderColor = '#e2e8f0';
-                    this.style.backgroundColor = '#fff';
-                    mathIcon.style.transform = 'translateY(-50%) scale(0)';
-                }
-            });
-
-        });
-    </script>
 
 </body>
 </html>

@@ -41,14 +41,14 @@ if ($show_form && $_SERVER['REQUEST_METHOD'] == 'POST') {
             $error = "Both password fields are required.";
         } elseif ($password !== $confirm_password) {
             $error = "Passwords do not match.";
-        } elseif (strlen($password) < 6) {
-            $error = "Password must be at least 6 characters long.";
+        } elseif (mb_strlen($password)<10 || strlen($password)>72) {
+            $error = "Use at least 10 characters and at most 72 bytes.";
         } else {
             // Hash Password
             $hashed_password = password_hash($password, PASSWORD_DEFAULT);
             
             // Update Database (Fixed column name to password_hash)
-            $stmt_update = $db->prepare("UPDATE users SET password_hash = ?, password_reset_token = NULL, reset_token_expires_at = NULL WHERE id = ?");
+            $stmt_update = $db->prepare("UPDATE users SET password_hash = ?, remember_token=NULL, remember_expires_at=NULL, password_reset_token = NULL, reset_token_expires_at = NULL WHERE id = ?");
             
             if ($stmt_update->execute([$hashed_password, $user_id])) {
                 redirect(SITE_URL . '/login.php?msg=reset_success');

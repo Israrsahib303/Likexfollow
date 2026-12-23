@@ -269,5 +269,37 @@ lfReviewExchange($db,$oid,'cancel','','Cancelled in test');
 expectRefusal(fn()=>lfReviewExchange($db,$oid,'cancel','','Duplicate'),'no duplicate refunds');
 expectRefusal(fn()=>lfReviewExchange($db,$oid,'approve','Test',''),'no reapproval');
 check($wallet->getBalance(1)===$before,'exactly one exchange refund');
+// Local mail fixture exercises the normal setup, confirmation and sign-in path.
+require_once __DIR__.'/../includes/brand.php';
+require_once __DIR__.'/../includes/customer_auth.php';
+if (!defined('SITE_URL')) define('SITE_URL','https://example.test');
+function sendEmail($to,$name,$subject,$body): array {
+    $GLOBALS['testMessage']=$body;
+    return ['success'=>true];
+}
+check(!lfSendVerification($db,2),'no verification without SMTP');
+expectRefusal(fn()=>lfSendCode($db,2,'enable'),'no enrollment without delivery');
+$GLOBALS['settings']=['smtp_host'=>'example.invalid','smtp_pass'=>'fixture','smtp_user'=>'fixture'];
+check(lfSendVerification($db,2),'verification email');
+preg_match('/token=([0-9a-f]{64})/',$GLOBALS['testMessage'],$match);
+check(isset($match[1]) && lfVerifyEmail($db,$match[1]),'confirmation link');
+check(!lfVerifyEmail($db,$match[1]),'one-time confirmation');
+session_start();
+$_SESSION['user_id']=2;
+lfSendCode($db,2,'enable');
+preg_match('/<b>([0-9]{6})<\/b>/',$GLOBALS['testMessage'],$match);
+check(lfConfirmCode($db,$match[1])==='enable','confirmed enrollment');
+check((int)$db->query('SELECT two_step_auth FROM users WHERE id=2')->fetchColumn()===1,'enrollment persisted');
+$_SESSION=[];
+lfSendCode($db,2,'login');
+check(!isset($_SESSION['user_id']),'account pending until confirmed');
+expectRefusal(fn()=>lfSendCode($db,2,'login'),'send cooldown');
+preg_match('/<b>([0-9]{6})<\/b>/',$GLOBALS['testMessage'],$match);
+check(lfConfirmCode($db,$match[1])==='login' && $_SESSION['user_id']===2,'confirmed sign-in');
+check(!$db->query('SELECT remember_token FROM users WHERE id=2')->fetchColumn(),'second step on each sign-in');
+lfSendCode($db,2,'disable');
+preg_match('/<b>([0-9]{6})<\/b>/',$GLOBALS['testMessage'],$match);
+check(lfConfirmCode($db,$match[1])==='disable','confirmed preference change');
+session_destroy();
 echo "$checks checks passed.\n";
 

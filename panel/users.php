@@ -79,8 +79,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['edit_user'])) {
     $final_rate = ($rate_type == 'discount') ? -$rate_val : $rate_val;
 
     try {
-        $stmt = $db->prepare("UPDATE users SET name=?, email=?, permissions=IF(role=?,permissions,NULL), role=?, is_admin=?, custom_rate=?, admin_note=?, is_verified_badge=?, is_verified=? WHERE id=?");
-        $stmt->execute([$name, $email, $role, $role, $adminFlag, $final_rate, $note, $badge, $email_verified, $uid]);
+        $stmt = $db->prepare("UPDATE users SET name=?, verification_token=IF(email=?,verification_token,NULL), verification_sent_at=IF(email=?,verification_sent_at,NULL), is_verified=IF(email=?, ?, 0),remember_token=IF(email=? AND role=?,remember_token,NULL), email=?, permissions=IF(role=?,permissions,NULL), role=?, is_admin=?, custom_rate=?, admin_note=?, is_verified_badge=? WHERE id=?");
+        $stmt->execute([$name,$email,$email,$email,$email_verified,$email,$role,$email,$role,$role,$adminFlag,$final_rate,$note,$badge,$uid]);
         $_SESSION['flash_success'] = "User #$uid updated successfully.";
     } catch (Exception $e) { $_SESSION['flash_error'] = 'Changes could not be saved.'; }
     
@@ -105,54 +105,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['send_single_mail'])) {
     header('Location: users.php',true,303);exit;
 }
 
-// C. SEND VERIFICATION EMAIL (Single)
-if (isset($_POST['send_verify'])) {
-    $uid = (int)$_POST['send_verify'];
-    $u = $db->query("SELECT * FROM users WHERE id=$uid")->fetch();
-    
-    if ($u && $u['is_verified'] == 0) {
-        $token = $u['verification_token'];
-        if(empty($token)) {
-            $token = bin2hex(random_bytes(32));
-            $db->prepare("UPDATE users SET verification_token = ? WHERE id = ?")->execute([$token, $uid]);
-        }
-
-        $verify_link = SITE_URL . '/verify.php?token=' . $token;
-        $subject = "Verify Your Account - " . (lfBrand()['site_name']);
-        $body = "Hi " . lfE($u['name']) . ",<br><br>Your account is pending verification. Please click below to verify:<br><br>";
-        $body .= "<a href='$verify_link' style='background:#0071e3;color:#fff;padding:10px 20px;text-decoration:none;border-radius:5px;'>Verify Now</a>";
-        
-        if(sendEmail($u['email'], $u['name'], $subject, $body)['success']) {
-            $_SESSION['flash_success'] = "Verification link sent to " . htmlspecialchars($u['email']);
-        } else {
-            $_SESSION['flash_error'] = "Failed to send email.";
-        }
-    } else {
-        $_SESSION['flash_error'] = "User already verified.";
-    }
-    header('Location: users.php',true,303);exit;
-}
-
-// D. BULK VERIFICATION EMAIL
-if (isset($_POST['bulk_verify_mail'])) {
-    $unverified_users = $db->query("SELECT * FROM users WHERE is_verified = 0 AND status = 'active'")->fetchAll();
-    $count = 0;
-    
-    foreach($unverified_users as $u) {
-        $token = $u['verification_token'];
-        if(empty($token)) {
-            $token = bin2hex(random_bytes(32));
-            $db->prepare("UPDATE users SET verification_token = ? WHERE id = ?")->execute([$token, $u['id']]);
-        }
-        $verify_link = SITE_URL . '/verify.php?token=' . $token;
-        $subject = "Action Required: Verify Account";
-        $body = "Hi " . lfE($u['name']) . ",<br><br>Please verify your account to continue using our services.<br><br><a href='$verify_link'>Verify Here</a>";
-        
-        if(sendEmail($u['email'], $u['name'], $subject, $body)['success']) {
-            $count++;
-        }
-    }
-    $_SESSION['flash_success'] = "Sent $count verification emails.";
+if (isset($_POST['send_verify']) || isset($_POST['bulk_verify_mail'])) {
+    require_once __DIR__.'/../includes/customer_auth.php';
+    $ids=isset($_POST['send_verify'])?[(int)$_POST['send_verify']]:
+        $db->query("SELECT id FROM users WHERE is_verified=0 AND status='active' ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
+    $sent=0;
+    if (lfMailReady()) foreach ($ids as $id) $sent+=(int)lfSendVerification($db,(int)$id);
+    if ($sent) $_SESSION['flash_success']="Sent $sent of ".count($ids)." verification emails.";
+    else $_SESSION['flash_error']='No email sent. Check SMTP, account status and the one-minute resend interval.';
     header('Location: users.php',true,303);exit;
 }
 

@@ -1,16 +1,8 @@
 <?php
-// Output Buffering ON (Prevents Header Errors)
-ob_start();
-if (session_status() === PHP_SESSION_NONE) session_start();
-
-require_once __DIR__ . '/includes/helpers.php';
-require_once __DIR__ . '/includes/security_headers.php';
-require_once __DIR__ . '/includes/db.php'; // Ensure DB is included for SEO & Auth
-
-if (file_exists(__DIR__ . '/includes/google_config.php')) {
-    require_once __DIR__ . '/includes/google_config.php';
-}
-
+require_once __DIR__.'/includes/helpers.php';
+require_once __DIR__.'/includes/customer_auth.php';
+require_once __DIR__.'/includes/google_config.php';
+header('Cache-Control: private, no-store');
 require_once __DIR__.'/includes/meta.php';
 if (isset($_GET['product']) && (int)$_GET['product']>0) {
     $_SESSION['lf_intent']=['product'=>(int)$_GET['product'],'until'=>time()+900];
@@ -19,77 +11,17 @@ if (isset($_GET['service']) && (int)$_GET['service']>0) {
     $_SESSION['lf_intent']=['service'=>(int)$_GET['service'],'quantity'=>max(0,(int)($_GET['quantity']??0)),'until'=>time()+900];
 }
 
-// Variables initialization
-$error = ($_GET['error']??'')==='google_failed'?'Google sign-in could not be completed. Try again.':'';
-$ban_reason = ''; 
-$ban_contact = 0; 
-$ip_address = $_SERVER['REMOTE_ADDR'];
-
-// --- 0. GOOGLE/SESSION BAN CHECK (Fix for Google Users) ---
-// Case A: User is redirected from Google with ?banned=1
-if (isset($_GET['banned']) && $_GET['banned'] == '1' && isset($_GET['email'])) {
-    $b_email = $_GET['email']; // Email passed from google_callback
-    $stmt = $db->prepare("SELECT ban_reason, ban_show_contact FROM users WHERE email = ? AND status = 'banned'");
-    $stmt->execute([$b_email]);
-    $banInfo = $stmt->fetch();
-    
-    if ($banInfo) {
-        $ban_reason = !empty($banInfo['ban_reason']) ? $banInfo['ban_reason'] : "Your account has been suspended.";
-        $ban_contact = $banInfo['ban_show_contact'] ?? 0;
-        $error = "Account Suspended";
-    }
-}
-// Case B: User has a session but is banned (e.g. forced logout)
-elseif (isset($_SESSION['user_id'])) {
-    $chk = $db->prepare("SELECT status, ban_reason, ban_show_contact FROM users WHERE id = ?");
-    $chk->execute([$_SESSION['user_id']]);
-    $uData = $chk->fetch();
-
-    if ($uData && $uData['status'] === 'banned') {
-        session_unset();
-        session_destroy();
-        
-        $ban_reason = !empty($uData['ban_reason']) ? $uData['ban_reason'] : "Your account has been suspended.";
-        $ban_contact = $uData['ban_show_contact'] ?? 0;
-        $error = "Account Suspended";
-    }
-}
-
-// --- 1. AUTO-LOGIN CHECK ---
-if (empty($ban_reason) && !isLoggedIn() && isset($_COOKIE['remember_me'])) {
-    $token = $_COOKIE['remember_me'];
-    if (ctype_xdigit($token)) {
-        try {
-            $stmt = $db->prepare("SELECT * FROM users WHERE remember_token = ?");
-            $stmt->execute([$token]);
-            $user = $stmt->fetch();
-
-            if ($user) {
-                // FORCE LOGOUT ON BAN
-                if(isset($user['status']) && $user['status'] === 'banned') {
-                    setcookie('remember_me', '', time() - 3600, '/');
-                    $ban_reason = !empty($user['ban_reason']) ? $user['ban_reason'] : "Your account has been suspended.";
-                    $ban_contact = $user['ban_show_contact'] ?? 0;
-                    $error = "Account Suspended";
-                } 
-                // SECURITY: Admin cannot auto-login via this page
-                elseif (($user['is_admin'] == 1 || ($user['role']??'')==='admin')) {
-                     setcookie('remember_me', '', time() - 3600, '/'); 
-                }
-                else {
-                    session_regenerate_id(true);
-                    $_SESSION['user_id'] = $user['id'];
-                    $_SESSION['email'] = $user['email'];
-                    $_SESSION['is_admin'] = 0; 
-                    setcookie('remember_me', $token, time() + (86400 * 30), "/");
-                    session_write_close();
-                    if (!headers_sent()) header("Location: user/index.php");
-                    echo "<script>window.location.href='user/index.php';</script>";
-                    exit;
-                }
-            }
-        } catch (Exception $e) { }
-    }
+$error=match($_GET['error']??'') {
+    'google_failed'=>'Google sign-in could not be completed. Try again.',
+    'otp_mail'=>'A sign-in code could not be sent. Wait a minute or contact support.',
+    default=>isset($_GET['banned'])?'Account unavailable. Contact support.':''
+};
+$ban_reason='';
+$ban_contact=0;
+$ip_address=$_SERVER['REMOTE_ADDR']??'';
+if ($_SERVER['REQUEST_METHOD']==='GET' && !isLoggedIn() && isset($_COOKIE['remember_me'])) {
+    if (lfResumeCustomer($db,(string)$_COOKIE['remember_me'])) redirect('user/index.php');
+    lfRememberCookie('');
 }
 
 function getLoginAttempts($db, $ip) {
@@ -104,62 +36,32 @@ function clearLoginAttempts($db, $ip) {
     $db->prepare("DELETE FROM login_attempts WHERE ip_address = ?")->execute([$ip]);
 }
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    
-    $attempts = getLoginAttempts($db, $ip_address);
-    if ($attempts >= 5) {
-        $error = "Too many attempts. Try again in 15 minutes.";
-    } else {
-        $email = sanitize($_POST['email']);
-        $password = $_POST['password'];
-        $csrf_token = $_POST['csrf_token'] ?? '';
-        if (!verifyCsrfToken($csrf_token)) {
-            $error = 'Session Expired. Refresh page.';
+if ($_SERVER['REQUEST_METHOD']==='POST') {
+    $email=trim((string)($_POST['email']??''));
+    if (getLoginAttempts($db,$ip_address)>=5) $error='Too many attempts. Try again in 15 minutes.';
+    elseif (!verifyCsrfToken((string)($_POST['csrf_token']??''))) $error='Refresh this page before signing in.';
+    else {
+        $u=lfQuery($db,"SELECT * FROM users WHERE email=?",[$email])->fetch();
+        if (!$u || !password_verify((string)($_POST['password']??''),$u['password_hash'])) {
+            logFailedAttempt($db,$ip_address);
+            $error='Invalid email or password.';
+        } elseif ($u['is_admin'] || $u['role']==='admin') {
+            $error='Use the administrator sign-in page for this account.';
+        } elseif ($u['status']!=='active') {
+            $ban_reason=$u['ban_reason']?:'Your account is suspended.';
+            $ban_contact=(int)$u['ban_show_contact'];
+            $error='Account suspended.';
         } else {
-            
-            if(empty($error)) {
-                $stmt = $db->prepare("SELECT * FROM users WHERE email = ?");
-                $stmt->execute([$email]);
-                $user = $stmt->fetch();
-
-                if ($user && password_verify($password, $user['password_hash'])) {
-                    
-                    // --- 🚫 SECURITY: BLOCK ADMIN FROM HERE ---
-                    if (($user['is_admin'] == 1 || ($user['role']??'')==='admin')) {
-                        $error = "Use the administrator sign-in page for this account.";
-                    }
-                    // --- 🚫 BAN CHECK (Manual Login) ---
-                    elseif (isset($user['status']) && $user['status'] === 'banned') {
-                        $error = 'Account Suspended'; 
-                        $ban_reason = !empty($user['ban_reason']) ? $user['ban_reason'] : "Your account has been suspended by the administrator.";
-                        $ban_contact = isset($user['ban_show_contact']) ? $user['ban_show_contact'] : 0;
-                        session_unset();
-                        session_destroy();
-                        
-                    } else {
-                        // User Login Success
-                        session_regenerate_id(true);
-                    $_SESSION['user_id'] = $user['id'];
-                        $_SESSION['email'] = $user['email'];
-                        $_SESSION['is_admin'] = 0; 
-                        clearLoginAttempts($db, $ip_address);
-
-                        if (isset($_POST['remember_me'])) {
-                            $t = bin2hex(random_bytes(32));
-                            $db->prepare("UPDATE users SET remember_token=? WHERE id=?")->execute([$t, $user['id']]);
-                            setcookie('remember_me', $t, time() + (86400 * 30), "/");
-                        }
-                        
-                        session_write_close();
-                        if (!headers_sent()) header("Location: user/index.php");
-                        echo "<script>window.location.href='user/index.php';</script>";
-                        exit;
-                    }
-                } else {
-                    logFailedAttempt($db, $ip_address);
-                    $error = "Invalid email or password.";
+            clearLoginAttempts($db,$ip_address);
+            try {
+                if ($u['two_step_auth']) {
+                    session_regenerate_id(true);
+                    lfSendCode($db,(int)$u['id'],'login');
+                    redirect('verify_login.php');
                 }
-            }
+                lfEnterCustomer($db,$u,isset($_POST['remember_me']));
+                redirect('user/index.php');
+            } catch (DomainException $e) { $error=$e->getMessage(); }
         }
     }
 }
@@ -363,24 +265,26 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     </style>
 <link rel="stylesheet" href="<?=lfE(lfAsset('assets/css/lf.css'))?>">
     <script defer src="<?=lfE(lfAsset('assets/js/lf.js'))?>"></script>
-<?php  if(defined('SITE_URL')) lfDesignHead('auth'); ?></head>
-<body>
+<?php lfDesignHead('auth'); ?>
+<link rel="stylesheet" href="<?=lfE(lfAsset('assets/css/access.css'))?>">
+<script defer src="<?=lfE(lfAsset('assets/js/access.js'))?>"></script>
+</head>
+<body class="il-auth">
+    <div class="il-air" aria-hidden="true"></div>
+    <template id="il-eye-icons"><?=lfIcon('eye',19)?><?=lfIcon('eye-off',19)?></template>
+    <a href="./" class="auth-home"><?=lfIcon('home',16)?> Home</a>
 
     <div class="login-card">
         
         <div class="header">
             <a href="./" class="il-auth-brand"><?=lfLogo()?></a>
-            <p class="welcome-text">
-                <?php 
-                $welcome_txt = "Sign in to manage your orders.";
-                echo function_exists('auto_spider_link') ? auto_spider_link($welcome_txt, $db) : $welcome_txt;
-                ?>
-            </p>
+            <h1>Welcome back</h1>
+            <p class="welcome-text">Sign in to manage your orders.</p>
         </div>
 
         <?php if ($error && empty($ban_reason)): ?>
             <div class="error-msg">
-                <i class="fa-solid fa-circle-exclamation"></i> <?= $error ?>
+                <?=lfIcon('support',18)?> <?=lfE($error)?>
             </div>
         <?php endif; ?>
 
@@ -388,35 +292,34 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             <input type="hidden" name="csrf_token" value="<?php echo generateCsrfToken(); ?>">
             
             <div class="form-group" data-tooltip="Enter your registered email">
-                <i class="fa-regular fa-envelope input-icon"></i>
-                <input type="email" name="email" id="email" autocomplete="username" class="form-input" placeholder="Email Address" required value="<?= sanitize($email ?? '') ?>">
+                <span class="input-icon"><?=lfIcon('mail',18)?></span>
+                <input type="email" name="email" id="email" autocomplete="username" class="form-input" aria-label="Email address" placeholder="Email address" required value="<?= lfE($email ?? '') ?>">
             </div>
 
             <div class="form-group" data-tooltip="Enter your secure password">
-                <i class="fa-solid fa-lock input-icon"></i>
-                <input type="password" name="password" id="password" autocomplete="current-password" class="form-input" placeholder="Password" required>
-                <i class="fa-regular fa-eye toggle-password" onclick="togglePass()"></i>
+                <span class="input-icon"><?=lfIcon('lock',18)?></span>
+                <input type="password" name="password" id="password" autocomplete="current-password" class="form-input" aria-label="Password" placeholder="Password" required>
             </div>
 
             <div class="options-row">
                 <label class="remember-label" data-tooltip="Keeps you logged in for 30 days">
                     <input type="checkbox" name="remember_me" checked> Remember me
                 </label>
-                <a href="forgot_password.php" class="forgot-link">Forgot Password?</a>
+                <a href="forgot_password.php" class="forgot-link">Forgot password?</a>
             </div>
 
-            <button type="submit" class="btn-primary" data-tooltip="Click to access your dashboard">Sign in</button>
+            <button type="submit" class="btn-primary" >Sign in <?=lfIcon('arrow',18)?></button>
         </form>
 
         <?php if (function_exists('getGoogleLoginUrl') && $gUrl = getGoogleLoginUrl()): ?>
             <div class="divider"><span>OR CONTINUE WITH</span></div>
             <a href="<?=lfE($gUrl)?>" class="btn-google" data-tooltip="Fast login via Google account">
-                <img src="https://www.svgrepo.com/show/475656/google-color.svg" width="18"> Google
+                <img src="https://www.svgrepo.com/show/475656/google-color.svg" width="18" alt=""> Sign in with Google
             </a>
         <?php endif; ?>
 
         <div class="card-footer">
-            Don't have an account? <a href="register.php">Create Account</a>
+            New here? <a href="register.php">Create an account</a>
         </div>
     </div>
 
@@ -437,9 +340,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     <script>
         // --- HANDLE BAN POPUP ---
         <?php if(!empty($ban_reason)): ?>
-            const reason = "<?= addslashes($ban_reason) ?>";
+            const reason = <?=json_encode($ban_reason,JSON_HEX_TAG|JSON_INVALID_UTF8_SUBSTITUTE)?>;
             const allowContact = <?= $ban_contact ?>;
-            const adminWa = "<?= $GLOBALS['settings']['whatsapp_number'] ?? '' ?>";
+            const adminWa = <?=json_encode(lfBrand()['whatsapp_number'])?>;
 
             document.getElementById('banMsg').innerText = reason;
             
@@ -451,21 +354,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             
             document.getElementById('banPopup').style.display = 'flex';
         <?php endif; ?>
-
-        // Toggle Password Visibility
-        function togglePass() {
-            const passInput = document.getElementById('password');
-            const icon = document.querySelector('.toggle-password');
-            if (passInput.type === 'password') {
-                passInput.type = 'text';
-                icon.classList.remove('fa-eye');
-                icon.classList.add('fa-eye-slash');
-            } else {
-                passInput.type = 'password';
-                icon.classList.remove('fa-eye-slash');
-                icon.classList.add('fa-eye');
-            }
-        }
 
         try {localStorage.removeItem('beast_bio_auth');} catch {}
     </script>
