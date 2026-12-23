@@ -215,5 +215,17 @@ if (extension_loaded('sodium')) {
         expectRefusal(fn()=>$writer->save('groq','test-model','',''),'no cross-provider key reuse');
     } finally { if (is_file($path)) unlink($path); }
 }
+require_once __DIR__.'/../includes/exchange.php';
+$before=$wallet->getBalance(1);
+$db->exec("INSERT INTO crypto_exchanges(name) VALUES ('Local test')");
+$exchange=(int)$db->lastInsertId();
+lfQuery($db,"INSERT INTO crypto_orders(user_id,exchange_id,amount_usdt,amount_pkr,wallet_address,rate_applied) VALUES(1,?,1,100,'Test',100)",[$exchange]);
+$oid=(int)$db->lastInsertId();
+$wallet->addDebit(1,100,'crypto_order',$oid,'Exchange order');
+expectRefusal(fn()=>lfReviewExchange($db,$oid,'approve','',''),'transaction reference');
+lfReviewExchange($db,$oid,'cancel','','Cancelled in test');
+expectRefusal(fn()=>lfReviewExchange($db,$oid,'cancel','','Duplicate'),'no duplicate refunds');
+expectRefusal(fn()=>lfReviewExchange($db,$oid,'approve','Test',''),'no reapproval');
+check($wallet->getBalance(1)===$before,'exactly one exchange refund');
 echo "$checks checks passed.\n";
 

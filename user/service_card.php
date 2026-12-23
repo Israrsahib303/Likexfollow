@@ -40,15 +40,12 @@ function cleanServiceName($name) {
 }
 $clean_name = cleanServiceName($raw_name);
 
-// Quality Logic
-$quality_text = "✅ 100% Guaranteed\n✅ Real & Active\n✅ Non-Drop Service\n✅ Fast Delivery"; 
-$bad_keywords = ['no refill', 'norefill', 'cheap', 'bot'];
-foreach ($bad_keywords as $bk) {
-    if (stripos($raw_name, $bk) !== false || stripos($category, $bk) !== false) {
-        $quality_text = "⚡ Fast Speed\n📉 Cheap Rate\n⚠️ No Refill\n🚀 Instant Start";
-        break; 
-    }
-}
+$quality_text=lfE(implode("\n",[
+    'Category · '.$category,
+    'Minimum · '.number_format($service['min']),
+    'Maximum · '.number_format($service['max']),
+    $service['has_refill']?'Refill available':'No refill'
+]));
 
 // Icon Logic
 $icon_file = 'smm.jpg';

@@ -2,8 +2,9 @@
 include '_smm_header.php';
 
 // --- 1. FETCH LIVE DATA ---
-$sell_rate = $db->query("SELECT setting_value FROM settings WHERE setting_key='usdt_sell_rate'")->fetchColumn() ?: 295.00;
-$exchanges = $db->query("SELECT * FROM crypto_exchanges WHERE status=1 ORDER BY id DESC")->fetchAll();
+$sell_rate=(float)($GLOBALS['settings']['usdt_sell_rate']??0);
+$available=$sell_rate>0 && (float)($GLOBALS['settings']['usdt_cost_rate']??0)>0 && ($GLOBALS['settings']['usdt_status']??'0')==='1';
+$exchanges=$available?$db->query('SELECT * FROM crypto_exchanges WHERE status=1 ORDER BY id DESC')->fetchAll():[];
 
 // User Balance
 $user_id = $_SESSION['user_id'];
@@ -180,7 +181,7 @@ $usdt_eq = ($bal > 0 && $sell_rate > 0) ? ($bal / $sell_rate) : 0.00;
     </a>
 </div>
 
-<div class="hero-wrap anim-item d-1">
+<?php if ($available):?><div class="hero-wrap anim-item d-1">
     <div class="balance-card">
         <div class="bal-lbl">Available Wallet Balance</div>
         <div class="bal-main"><?= number_format($bal, 2) ?> <small style="font-size:18px; opacity:0.8;">PKR</small></div>
@@ -193,18 +194,18 @@ $usdt_eq = ($bal > 0 && $sell_rate > 0) ? ($bal / $sell_rate) : 0.00;
 
 <div class="rate-bar anim-item d-2">
     <div>
-        <span style="font-size:11px; font-weight:800; color:#94a3b8; letter-spacing:1px;">LIVE BUY RATE</span>
-        <div style="font-size:12px; font-weight:600; color:#64748b;">Updated just now</div>
+        <span style="font-size:11px; font-weight:800; color:#94a3b8; letter-spacing:1px;">BUY RATE</span>
+        <div style="font-size:12px; font-weight:600; color:#64748b;">Set by the exchange desk</div>
     </div>
     <div class="rate-val">
         1 USDT = <?= number_format($sell_rate, 2) ?> PKR
     </div>
 </div>
 
-<div class="grid-wrap anim-item d-3">
+<?php endif;?><div class="grid-wrap anim-item d-3">
     <?php if(empty($exchanges)): ?>
         <div style="grid-column:1/-1; text-align:center; padding:60px 20px; color:var(--gray);">
-            <div style="font-size:50px; margin-bottom:15px; opacity:0.3;">📭</div>
+            <div style="font-size:50px; margin-bottom:15px; opacity:0.3;"><?=lfIcon('wallet',42)?></div>
             <h4 style="font-weight:700; margin-bottom:5px;">No Methods</h4>
             <p style="font-size:14px;">Payment methods are currently unavailable.</p>
         </div>

@@ -351,7 +351,7 @@ try {
                     
                     // Calculation Logic
                     if ($st == 'completed') { $delivered = $qty; $current = $start + $qty; } 
-                    elseif ($st == 'partial' || ($st == 'in_progress' && $start > 0)) { $delivered = $qty - $remains; $current = $start + $delivered; }
+                    elseif ($st == 'partial' || ($st == 'in_progress' && $start > 0)) { $delivered = min($qty,max(0,$qty - $remains)); $current = $start + $delivered; }
                     if ($st == 'cancelled') $remains = $qty; 
                     
                     // Percent Logic
@@ -360,32 +360,23 @@ try {
                     if($percent > 100) $percent = 100;
                     if($percent < 0) $percent = 0;
                     if($st == 'completed') $percent = 100;
-                    if($st == 'pending') $percent = 5;
-
-                    $refundAmount = 0.00;
-                    if ($st == 'partial' || $st == 'cancelled') {
-                        $remains_for_refund = (int)$order['remains']; 
-                        if ($remains_for_refund > 0) {
-                            $charge_per_item = (float)$order['charge'] / (float)$order['quantity'];
-                            $refundAmount = $charge_per_item * $remains_for_refund;
-                        }
-                    }
+                    $refundAmount=(float)($order['refund_paid']??0);
 
                     $displayServiceName = !empty($order['final_service_name']) ? $order['final_service_name'] : 'Deleted Service (ID: ' . $order['service_id'] . ')';
                     $iconPath = getIconPath($displayServiceName, $icon_base_path, $app_icons);
 
                     // Refill Logic
-                    $canRefill = false; $btnState = 'locked'; $btnContent = '<span>🔒 Refill</span>'; $timerAttr = ''; 
+                    $canRefill = false; $btnState = 'locked'; $btnContent = '<span>Refill</span>'; $timerAttr = ''; 
                     
                     if (!empty($order['has_refill']) && $order['has_refill']) {
                         if ($st == 'completed') {
-                            $updated_time = strtotime($order['updated_at']);
+                            $updated_time = strtotime($order['last_refill_request_at']??$order['completed_at']??$order['updated_at']);
                             $next_refill = $updated_time + 86400; 
                             $now = time();
                             if ($now < $next_refill) {
                                 $btnState = 'cooldown refill-countdown';
                                 $timerAttr = 'data-countdown="' . $next_refill . '"';
-                                $btnContent = '<span>⏳ Wait...</span>';
+                                $btnContent = '<span>Wait…</span>';
                             } else {
                                 $btnState = 'ready'; $canRefill = true; $btnContent = '<span>⚡ Refill</span>';
                             }
@@ -407,7 +398,7 @@ try {
                         <div class="sh-price"><?= formatCurrency($order['charge']) ?></div>
                     </div>
                     
-                    <?php if ($refundAmount > 0.01 && ($st == 'partial' || $st == 'cancelled')): ?>
+                    <?php if ($refundAmount >= 0.01 && ($st == 'partial' || $st == 'cancelled')): ?>
                         <div style="margin-bottom: 15px; font-weight: 700; color: var(--refund-color); font-size: 0.85rem; background: rgba(16, 185, 129, 0.1); display: inline-block; padding: 4px 10px; border-radius: 6px; position:relative; z-index:5;">
                             <i class="fa-solid fa-rotate-left"></i> Refunded: <?= formatCurrency($refundAmount) ?>
                         </div>

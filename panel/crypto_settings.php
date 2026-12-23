@@ -1,57 +1,58 @@
 <?php
-include '_header.php';
+require_once __DIR__.'/../includes/helpers.php';
+require_once __DIR__.'/../includes/iron_core.php';
 requireAdmin();
-
-// Update Rates
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $db->prepare("UPDATE settings SET setting_value=? WHERE setting_key='usdt_sell_rate'")->execute([$_POST['sell_rate']]);
-    $db->prepare("UPDATE settings SET setting_value=? WHERE setting_key='usdt_cost_rate'")->execute([$_POST['cost_rate']]);
-    $db->prepare("UPDATE settings SET setting_value=? WHERE setting_key='usdt_status'")->execute([$_POST['status']]);
-    
-    // Update global cache
-    echo "<script>Swal.fire('Updated', 'Rates updated successfully!', 'success');</script>";
+activateIronCore();
+if (!hasPermission('access_settings')) { http_response_code(403);exit; }
+$problem='';
+if ($_SERVER['REQUEST_METHOD']==='POST') {
+    try {
+        if (!verifyCsrfToken((string)($_POST['csrf_token']??''))) throw new DomainException('Refresh the page and try again.');
+        $sell=trim((string)($_POST['sell_rate']??''));
+        $cost=trim((string)($_POST['cost_rate']??''));
+        $open=isset($_POST['status'])?'1':'0';
+        foreach ([$sell,$cost] as $value) {
+            if ($open==='0' && $value==='') continue;
+            if (!preg_match('/^\d{1,8}(?:\.\d{1,2})?$/D',$value) || (float)$value<=0) throw new DomainException('Enter a positive PKR amount with at most two decimals.');
+        }
+        lfAtomic($db,function() use ($db,$sell,$cost,$open) {
+            foreach (['usdt_sell_rate'=>$sell,'usdt_cost_rate'=>$cost,'usdt_status'=>$open] as $key=>$value) {
+                lfQuery($db,"INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)",[$key,$value]);
+            }
+        });
+        $_SESSION['lf_rates_saved']=true;
+        header('Location: crypto_settings.php',true,303);exit;
+    } catch (DomainException $e) { $problem=$e->getMessage(); }
+    catch (Throwable $e) { $problem='The rates could not be saved.'; }
 }
-
-// Fetch Current
-$sell = $db->query("SELECT setting_value FROM settings WHERE setting_key='usdt_sell_rate'")->fetchColumn();
-$cost = $db->query("SELECT setting_value FROM settings WHERE setting_key='usdt_cost_rate'")->fetchColumn();
-$status = $db->query("SELECT setting_value FROM settings WHERE setting_key='usdt_status'")->fetchColumn();
-$profit = $sell - $cost;
+$sell=$GLOBALS['settings']['usdt_sell_rate']??'';
+$cost=$GLOBALS['settings']['usdt_cost_rate']??'';
+$open=($GLOBALS['settings']['usdt_status']??'0')==='1';
+include '_header.php';
 ?>
+<main class="il-dash" style="max-width:700px">
+    <span class="il-kicker">Exchange desk</span><h1 class="il-heading">USDT rates</h1>
+    <?php if ($problem):?><p class="il-panel" role="alert"><?=lfE($problem)?></p><?php endif;?>
+    <?php if (isset($_SESSION['lf_rates_saved'])):unset($_SESSION['lf_rates_saved']);?><p role="status">Rates saved.</p><?php endif;?>
+    <form class="il-form il-panel" method="post">
+        <input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
+        <label>Selling rate in PKR<input type="number" step=".01" min=".01" name="sell_rate" value="<?=lfE($sell)?>"></label>
+        <label>Cost per USDT in PKR<input type="number" step=".01" min=".01" name="cost_rate" value="<?=lfE($cost)?>"></label>
+        <output class="il-kicker" id="il-margin"></output>
+        <label><input type="checkbox" name="status" value="1" <?=$open?'checked':''?>> Accept new orders</label>
+        <p class="il-note">Customers see the rate you set here. Fulfil orders manually, then record a transaction reference. Configure at least one recipient method under Exchanges.</p>
+        <button class="il-action">Save rates</button>
+    </form>
+    <div class="il-actions"><a class="il-light" href="crypto_exchanges.php">Exchanges</a><a class="il-light" href="crypto_orders.php">Orders</a></div>
+</main>
+<script>
+const formRates=document.querySelector('[name=sell_rate]').form;
+function updateRate(){
+    const sell=formRates.elements.sell_rate.value,cost=formRates.elements.cost_rate.value;
+    document.querySelector('#il-margin').textContent=sell && cost?'Gross margin per USDT · PKR '+(sell-cost).toFixed(2):'No quote yet';
+}
+formRates.addEventListener('input',updateRate);
+updateRate();
+</script>
+<?php include '_footer.php';
 
-<div class="container" style="max-width:600px;">
-    <div class="card p-4">
-        <h3>⚙️ USDT Rate Manager</h3>
-        <p class="text-muted">Set your profit margins here.</p>
-        
-        <div class="alert alert-success">
-            <strong>Expected Profit:</strong> <?= $profit ?> PKR per USDT 🤑
-        </div>
-
-        <form method="POST">
-            <div class="mb-3">
-                <label>Selling Rate (User Price)</label>
-                <input type="number" step="0.01" name="sell_rate" value="<?= $sell ?>" class="form-control" style="font-size:20px; font-weight:bold; color:green;">
-                <small>User will buy at this rate.</small>
-            </div>
-
-            <div class="mb-3">
-                <label>Your Cost (Market Rate)</label>
-                <input type="number" step="0.01" name="cost_rate" value="<?= $cost ?>" class="form-control">
-                <small>Used to calculate your profit report.</small>
-            </div>
-
-            <div class="mb-3">
-                <label>Module Status</label>
-                <select name="status" class="form-control">
-                    <option value="1" <?= $status==1?'selected':'' ?>>✅ Active (Buying Enabled)</option>
-                    <option value="0" <?= $status==0?'selected':'' ?>>❌ Disabled (Maintenance)</option>
-                </select>
-            </div>
-
-            <button class="btn btn-primary w-100 p-3">Update Rates</button>
-        </form>
-    </div>
-</div>
-
-<?php include '_footer.php'; ?>

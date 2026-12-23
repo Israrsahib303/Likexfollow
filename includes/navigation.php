@@ -50,8 +50,9 @@ function lfMenu(PDO $db,bool $public): array {
             if (!$r['children'] && $r['link']==='#') { unset($items[$id]);continue; }
             if (!$r['children'] && ($r['placement']??'main')==='more') { $more[]=$r;unset($items[$id]); }
         }
+        $shortcuts=['favorites'=>'star','wallet'=>'wallet','my_downloads'=>'store','refills'=>'clock','rent_panel'=>'globe','mass_order'=>'layer-group','transfer'=>'wallet','api'=>'code','smm_dashboard'=>'chart-line'];
         foreach (['Saved services'=>'favorites','Wallet activity'=>'wallet','Downloads'=>'my_downloads','Refills'=>'refills','Rent a panel'=>'rent_panel','Mass order'=>'mass_order','Transfer'=>'transfer','API'=>'api','Order dashboard'=>'smm_dashboard'] as $label=>$file) {
-            if (empty($paths[$file.'.php']) && empty($hidden[$file.'.php'])) $more[]=['id'=>$file,'label'=>$label,'link'=>$file.'.php','icon'=>'','icon_color'=>'','children'=>[]];
+            if (empty($paths[$file.'.php']) && empty($hidden[$file.'.php'])) $more[]=['id'=>$file,'label'=>$label,'link'=>$file.'.php','icon'=>$shortcuts[$file],'icon_color'=>'','children'=>[]];
         }
         if ($more) $items['more']=['id'=>'more','label'=>'More','link'=>'#','icon'=>'','icon_color'=>'','children'=>$more];
     }

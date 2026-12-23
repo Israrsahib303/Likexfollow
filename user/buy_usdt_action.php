@@ -30,9 +30,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['amount_usdt'])) {
         if ((empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'],(string)($_POST['csrf_token']??''))) || !preg_match('/^[a-f0-9]{32}$/D',$request)) throw new DomainException('Refresh the exchange form.');
         if (!is_finite($usdt_amount) || $usdt_amount<=0 || $usdt_amount!==round($usdt_amount,2) || $addr==='' || $sender_name==='') throw new DomainException('Check the amount and recipient details.');
         // Fetch Rates & Method
-        $sell_rate = $db->query("SELECT setting_value FROM settings WHERE setting_key='usdt_sell_rate'")->fetchColumn() ?: 295.00;
-        $cost_rate = $db->query("SELECT setting_value FROM settings WHERE setting_key='usdt_cost_rate'")->fetchColumn() ?: 285.00;
-        
+        $sell_rate=(float)($GLOBALS['settings']['usdt_sell_rate']??0);
+        $cost_rate=(float)($GLOBALS['settings']['usdt_cost_rate']??0);
+        if ($cost_rate<=0 || $sell_rate<=0 || ($GLOBALS['settings']['usdt_status']??'0')!=='1') throw new DomainException('Exchange orders are unavailable.');
         $exch = $db->prepare("SELECT * FROM crypto_exchanges WHERE id=? AND status=1");
         $exch->execute([$exch_id]);
         $exchange = $exch->fetch();
