@@ -307,3 +307,12 @@ html.il-site[data-area=customer] body,html.il-site[data-area=admin] body{backgro
 .il-site[data-area=admin] :is(.btn-primary,.btn-gradient,.btn-add,.btn-save,.btn-connect,.btn-new,.btn-submit,.btn-sync,.btn-add-new,.btn-run,.btn-add-method,.btn-add-product){background:var(--il-grad)!important;color:white!important;border-color:transparent!important}
 .il-site[data-mode=dark] .preview-card :is(h1,h2,h3,h4,.rec-total,.rec-head){color:#201634}
 .il-site[data-mode=dark] #card-node :is(.svc-name,.service-name,h1,h2,h3){color:inherit!important}
+/* Owner setup and saved connection checklist. */
+#owner-setup .il-section-head,#owner-setup .lf-install-summary,#owner-setup p{margin:0}
+#owner-setup .lf-install-summary{gap:12px;margin-bottom:10px;background:var(--il-wash);border-color:var(--il-rule)}
+#owner-setup .lf-install-summary h2{font:700 22px/1.2 var(--il-font);letter-spacing:-.04em}
+#owner-setup dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:14px;margin:0;line-height:1.55}
+#owner-setup dt,#owner-setup p{color:var(--il-muted)}
+#owner-setup dd{margin:0;font-weight:600;overflow-wrap:anywhere;text-align:end;color:var(--il-ink)}
+#owner-setup .lf-install-links{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+#owner-setup .il-path{padding:15px}

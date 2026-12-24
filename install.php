@@ -1,100 +1,151 @@
 <?php
 declare(strict_types=1);
-header('Cache-Control: no-store');
-header("X-Frame-Options: DENY");
-$dir=__DIR__.'/includes';
-$setup=$dir.'/setup-key.php';
-$config=$dir.'/config.php';
-$access=$dir.'/access.php';
-$existing=is_file($config);
-if (is_file($access)) {
-    http_response_code(404);
-    exit('Setup is locked.');
+
+ini_set('display_errors', '0');
+header('Cache-Control: no-store, private');
+header('X-Frame-Options: DENY');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+header('X-Robots-Tag: noindex, nofollow');
+header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+if (PHP_VERSION_ID < 80200) exit('In hPanel select PHP 8.2 or later and reopen install.php.');
+require_once __DIR__.'/includes/installer.php';
+require_once __DIR__.'/includes/brand.php';
+
+function lfSetupNext(string $step): never
+{
+    $_SESSION['step'] = $step;
+    $_SESSION['token'] = bin2hex(random_bytes(32));
+    $_SESSION['expires'] = time() + 1200;
+    if (!session_write_close()) throw new RuntimeException('Session storage unavailable.');
+    header('Location: install.php', true, 303);
+    exit;
 }
-if (!extension_loaded('pdo_mysql') || !extension_loaded('mbstring') || !extension_loaded('curl') || PHP_VERSION_ID<80200) {
-    exit('Enable PHP 8.2 or newer with PDO MySQL, mbstring and cURL.');
-}
-if (empty($_SERVER['HTTPS']) || $_SERVER['HTTPS']==='off') {
-    if (!in_array($_SERVER['SERVER_NAME']??'', ['127.0.0.1','localhost'],true)) exit('Open setup over HTTPS.');
-}
-$handle=fopen(__FILE__,'r');
-if (!$handle || !flock($handle,LOCK_EX) || is_file($access)) exit('Setup unavailable.');
-function lfCreateFile(string $path,string $contents): void {
-    $f=fopen($path,'xb');
-    if (!$f) throw new RuntimeException('File creation failed.');
-    chmod($path,0600);
-    $ok=fwrite($f,$contents)===strlen($contents);
-    fclose($f);
-    if (!$ok) { unlink($path); throw new RuntimeException('File write failed.'); }
-}
-if (!is_file($setup)) lfCreateFile($setup,"<?php return '".bin2hex(random_bytes(16))."';\n");
-$error='';
-$done=false;
-if ($_SERVER['REQUEST_METHOD']==='POST') {
+
+function lfSetupRun(): array
+{
+    $keyPath = __DIR__.'/includes/setup-key.php';
+    $access = __DIR__.'/includes/access.php';
+    $config = __DIR__.'/includes/config.php';
+    $locked = is_file($access);
+    $existing = is_file($config);
+    $step = 'check';
+    $error = '';
+    $missing = [];
+    $values = [];
+    $site = '';
+    $post = $_SERVER['REQUEST_METHOD'] === 'POST';
     try {
-        if (!hash_equals(require $setup,trim((string)($_POST['setup']??'')))) throw new DomainException('Check the installation code.');
-        $pin=(string)($_POST['code']??'');
-        if (strlen($pin)<10 || strlen($pin)>70) throw new DomainException('Use a separate admin access code of 10 to 70 characters.');
-        $hash=password_hash($pin,PASSWORD_DEFAULT);
-        if ($existing) {
-            require $dir.'/db.php';
-        } else {
-            $url=rtrim(trim($_POST['url']??''),'/');
-            $email=trim($_POST['email']??'');
-            $password=(string)($_POST['password']??'');
-            if (!filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($password)<12 || strlen($password)>70 || $password===$pin) throw new DomainException('Use a valid email and a separate 12 to 70 character password.');
-            if (!filter_var($url,FILTER_VALIDATE_URL) || !in_array(parse_url($url,PHP_URL_SCHEME),['https','http'],true)) throw new DomainException('Enter the full site URL.');
-            $host=trim($_POST['host']??'');
-            $name=trim($_POST['database']??'');
-            if (!preg_match('/^[a-zA-Z0-9._-]+(?::[0-9]{1,5})?$/D',$host) || !preg_match('/^[a-zA-Z0-9_-]+$/D',$name)) throw new DomainException('Check the database host and name.');
-            $data=['SITE_URL'=>$url,'DB_HOST'=>$host,'DB_NAME'=>$name,'DB_USER'=>trim($_POST['username']??''),'DB_PASS'=>$_POST['dbpass']??''];
-            $dsnHost=str_replace(':',';port=',$host);
-            $db=new PDO("mysql:host=$dsnHost;dbname=$name;charset=utf8mb4",$data['DB_USER'],$data['DB_PASS'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
-            if ($db->query("SHOW TABLES LIKE 'users'")->fetchColumn() && $db->query('SELECT id FROM users LIMIT 1')->fetchColumn()) {
-                throw new DomainException('This database already has accounts. Restore your includes/config.php before upgrading.');
+        $site = lfSetupUrl($_SERVER);
+        if (!$locked) $missing = lfSetupRequirements(__DIR__);
+        if (!$missing && extension_loaded('session')) {
+            session_name('lfSetup'.substr(hash('sha256', __DIR__), 0, 12));
+            if (!session_start(['use_strict_mode'=>1, 'use_only_cookies'=>1, 'cookie_httponly'=>1,
+                'cookie_secure'=>str_starts_with($site, 'https://'), 'cookie_samesite'=>'Lax',
+                'cookie_path'=>parse_url($site, PHP_URL_PATH).'/install.php'])) {
+                throw new DomainException('PHP could not start a session. Check the session storage permissions.');
+            }
+            if ($locked) {
+                $step = !$post && ($_SESSION['complete'] ?? 0) > time() ? 'complete' : 'locked';
+                $_SESSION = [];
+                session_destroy();
+                if ($step === 'locked') http_response_code(404);
+                return compact('step','existing','site','missing','error','values');
+            }
+            if (!is_file($keyPath)) lfSetupWrite($keyPath, "<?php return '".bin2hex(random_bytes(16))."';\n");
+            $secret = lfSetupCode((string)file_get_contents($keyPath));
+            if ($secret === '') throw new DomainException('Check includes/setup-key.php in File Manager. It must contain the original installation code.');
+            $context = hash('sha256', $site.'|'.$secret.'|'.($existing ? hash_file('sha256', $config) : 'fresh'));
+            $expired = ($_SESSION['expires'] ?? 0) < time() || ($_SESSION['context'] ?? null) !== $context;
+            if ($expired) {
+                $returning = isset($_SESSION['context']);
+                $_SESSION = ['step'=>'verify', 'token'=>bin2hex(random_bytes(32)), 'context'=>$context, 'expires'=>time()+1200];
+                if ($post || $returning) $error = 'Setup expired or the configuration changed. Allow cookies and enter the installation code again.';
+            }
+            $step = $_SESSION['step'];
+            $values = $_SESSION['values'] ?? [];
+            if ($post && !$expired) {
+                if (!hash_equals($_SESSION['token'], lfSetupField('token'))) {
+                    throw new DomainException('This form is out of date. Use the current step below.');
+                }
+                $_SESSION['expires'] = time() + 1200;
+                if (lfSetupField('back') === '1') {
+                    unset($_SESSION['connection']);
+                    if ($step === 'admin') lfSetupNext('database');
+                    unset($_SESSION['values']);
+                    lfSetupNext('verify');
+                }
+                if ($step === 'verify') {
+                    if (!hash_equals($secret, lfSetupCode(lfSetupField('setup')))) {
+                        throw new DomainException('The installation code does not match. Copy it again from includes/setup-key.php.');
+                    }
+                    if (!session_regenerate_id(true)) throw new RuntimeException('Could not rotate the session.');
+                    if ($existing) lfSetupExisting();
+                    lfSetupNext($existing ? 'upgrade' : 'database');
+                }
+                if ($step === 'database' && !$existing) {
+                    $values = ['host'=>lfSetupField('host'), 'database'=>lfSetupField('database'), 'username'=>lfSetupField('username')];
+                    $data = ['SITE_URL'=>$site, 'DB_HOST'=>$values['host'], 'DB_NAME'=>$values['database'],
+                        'DB_USER'=>$values['username'], 'DB_PASS'=>lfSetupField('dbpass', false)];
+                    $db = lfSetupConnection($data, lfSetupField('create') === '1');
+                    lfSetupCheckEmpty($db, $secret);
+                    $_SESSION['connection'] = lfSetupSeal($data, $secret, $context);
+                    $_SESSION['values'] = $values;
+                    lfSetupNext('admin');
+                }
+                if ($step !== ($existing ? 'upgrade' : 'admin')) throw new DomainException('Restart setup from the first step.');
+                $pin = lfSetupField('code', false);
+                $values['email'] = lfSetupField('email');
+                if (mb_strlen($pin) < 10 || strlen($pin) > 70 || trim($pin) !== $pin || $pin === $secret) {
+                    throw new DomainException('Choose a new access code with at least 10 characters (up to 70 bytes), with no spaces at the ends. Keep it separate from the installation code.');
+                }
+                $pinHash = password_hash($pin, PASSWORD_DEFAULT);
+                require_once __DIR__.'/includes/upgrade.php';
+                if ($existing) {
+                    if (lfSetupField('backup') !== '1') throw new DomainException('Confirm your backup before applying the upgrade.');
+                    $db = lfSetupExisting($pin);
+                    lfUpgrade($db);
+                } else {
+                    $email = $values['email'];
+                    $password = lfSetupField('password', false);
+                    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) throw new DomainException('Enter a valid administrator email address.');
+                    if (mb_strlen($password) < 12 || strlen($password) > 70 || trim($password) !== $password || $password === $pin || $password === $secret) {
+                        throw new DomainException('Use at least 12 characters (up to 70 bytes), different from both codes, with no spaces at the ends.');
+                    }
+                    $data = lfSetupOpen($_SESSION['connection'], $secret, $context);
+                    $db = lfSetupConnection($data);
+                    lfSetupInstall($db, $secret, $data, $email, $password);
+                }
+                lfSetupWrite($access, '<?php return '.var_export($pinHash, true).";\n");
+                if (!@unlink($keyPath)) error_log('Remove the unused includes/setup-key.php in File Manager.');
+                $_SESSION = ['complete'=>time()+60];
+                lfSetupNext('complete');
             }
         }
-        require_once $dir.'/upgrade.php';
-        lfUpgrade($db,!$existing);
-        foreach (['assets/logs','assets/uploads'] as $sub) if (!is_dir(__DIR__.'/'.$sub)) mkdir(__DIR__.'/'.$sub,0750,true);
-        if (!$existing) {
-            $content="<?php\n";
-            foreach ($data as $k=>$v) $content.="define('$k',".var_export($v,true).");\n";
-            $db->beginTransaction();
-            $db->prepare("INSERT INTO users(name,email,password_hash,is_admin,role,is_verified) VALUES('Israr Liaqat',?,?,1,'admin',1)")->execute([$email,password_hash($password,PASSWORD_DEFAULT)]);
-            lfCreateFile($config,$content);
-            $db->commit();
+    } catch (Throwable $exception) {
+        if ($exception instanceof DomainException) {
+            $error = $exception->getMessage();
+        } else {
+            error_log('Likexfollow installer '.get_class($exception).' code '.$exception->getCode().' in '.basename($exception->getFile()).' line '.$exception->getLine());
+            $error = $exception instanceof PDOException ? lfSetupDbHelp($exception, $existing)
+                : 'Setup stopped. Check the PHP error log and permissions in includes, then retry.';
         }
-        lfCreateFile($access,"<?php return ".var_export($hash,true).";\n");
-        unlink($setup);
-        $done=true;
-    } catch (Throwable $e) {
-        if (isset($db) && $db->inTransaction()) $db->rollBack();
-        $error=$e instanceof DomainException?$e->getMessage():'Setup failed. Check the MySQL connection, table structure and file permissions.';
-        if (!($e instanceof DomainException)) error_log('Likexfollow setup: '.get_class($e).' '.$e->getCode().' line '.$e->getLine());
+        if (!$existing && is_file($config)) {
+            $step = 'check';
+            $error = 'The account configuration was saved. Reload to finish the upgrade with your original installation code.';
+        }
     }
+    return compact('step','existing','site','missing','error','values');
 }
-flock($handle,LOCK_UN);
-?>
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LikexFollow setup</title><link href="assets/css/lf.css" rel="stylesheet"></head>
-<body class="lf-access"><main class="lf-card">
-<?php if ($done): ?><h1>Setup complete</h1><p>Setup is locked. Keep your configuration files private.</p><a href="boss_login.php">Open administrator login</a>
-<?php else: ?><small>LIKEXFOLLOW / ISRAR LIAQAT</small>
-<h1><?= $existing?'Upgrade this panel':'Set up your panel' ?></h1>
-<p>In File Manager, open <b>includes/setup-key.php</b> and copy the value inside the quotes.</p>
-<?php if ($error): ?><p role="alert"><?=htmlspecialchars($error)?></p><?php endif; ?>
-<form method="post">
-<label>Installation code<input type="password" name="setup" required autocomplete="off"></label>
-<?php if (!$existing): ?>
-<label>Site URL<input name="url" value="https://israrliaqat.com" type="url" required></label>
-<label>Database host<input name="host" value="localhost" required></label>
-<label>Database name<input name="database" required></label>
-<label>Database username<input name="username" required></label>
-<label>Database password<input name="dbpass" type="password" required></label>
-<label>Admin email<input name="email" type="email" required></label>
-<label>Admin password<input name="password" type="password" minlength="12" maxlength="70" required autocomplete="new-password"></label>
-<?php else: ?><p>Existing MySQL configuration detected. Back up your files and database, then pause scheduled jobs before continuing. This upgrade adds tables and columns. It does not reset user balances.</p><?php endif; ?>
-<label>New admin access code<input type="password" name="code" minlength="10" maxlength="70" required autocomplete="new-password"></label>
-<button><?= $existing?'Apply upgrade':'Install' ?></button></form>
-<?php endif; ?></main></body></html>
+
+// Serialize browser setup on this host, including lock re-check and key creation.
+$handle = @fopen(__FILE__, 'rb');
+if (!$handle || !flock($handle, LOCK_EX)) {
+    http_response_code(503);
+    exit('Setup is unavailable. Check file locking on this server and reload.');
+}
+clearstatcache();
+$screen = lfSetupRun();
+flock($handle, LOCK_UN);
+fclose($handle);
+require __DIR__.'/includes/setup-view.php';

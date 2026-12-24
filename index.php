@@ -1,4 +1,9 @@
 <?php
+if (!is_file(__DIR__.'/includes/config.php') && !is_file(__DIR__.'/includes/access.php')) {
+    header('Cache-Control: no-store');
+    header('Location: install.php', true, 302);
+    exit;
+}
 require_once __DIR__.'/includes/helpers.php';
 require_once __DIR__.'/includes/meta.php';
 $b=lfBrand();

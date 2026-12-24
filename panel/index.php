@@ -70,6 +70,9 @@ $overview=lfOverview($db);
     <?php endif; ?>
     </div>
     <section class="il-other"><h2>Quick links</h2><div class="il-grid">
+    <?php if ($is_super_admin): ?>
+        <a class="il-path" href="setup.php"><span class="il-badge"><?=lfIcon('shield')?></span><span><b>Setup &amp; updates</b></span><?=lfIcon('arrow',18)?></a>
+    <?php endif; ?>
     <?php foreach ([['access_settings','Brand & appearance','theme_editor.php','spark'],['access_settings','Contact inbox','inbox.php','support'],['manage_services','Services','smm_services.php','layers'],['view_orders','Order management','smm_orders.php','order'],['manage_products','Digital store','products.php','bag'],['add_balance','Crypto orders','crypto_orders.php','wallet'],['manage_blogs','Articles','blog_manager.php','order']] as [$perm,$label,$url,$icon]): if (hasPermission($perm)): ?>
         <a class="il-path" href="<?=$url?>"><span class="il-badge"><?=lfIcon($icon)?></span><span><b><?=$label?></b></span><?=lfIcon('arrow',18)?></a>
     <?php endif; endforeach; ?>

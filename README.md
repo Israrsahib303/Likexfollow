@@ -1,6 +1,6 @@
 # Likexfollow · Israr Liaqat
 
-The cleanup branch updates the existing PHP and MySQL application. Use the ZIP for a specific reviewed commit. Extract its inner folder so that `install.php`, `assets`, `includes`, `panel`, `user` and the root `.htaccess` sit directly inside the web directory. The installer defaults to `https://israrliaqat.com`.
+The cleanup branch updates the existing PHP and MySQL application. Use the ZIP for a specific reviewed commit. Extract its inner folder so that `install.php`, `assets`, `includes`, `panel`, `user` and the root `.htaccess` sit directly inside the web directory. On a fresh install, the wizard uses the HTTPS domain and folder you open. For Israr's site, start at `https://israrliaqat.com/install.php`.
 
 ## Before changing an existing site
 
@@ -12,15 +12,24 @@ The cleanup branch updates the existing PHP and MySQL application. Use the ZIP f
 
 ## Install or upgrade in hPanel
 
-Enable HTTPS, PHP 8.2 or later, PDO MySQL, cURL, fileinfo and mbstring. Enable sodium for encrypted AI credentials. PHP IMAP is required only for mailbox jobs. Allow the application to create its setup files under `includes` and write uploaded media. Restrict all other write access. The web server must honor the included access rules.
+Enable HTTPS, PHP 8.2 or later, PDO MySQL, cURL, fileinfo, mbstring, PHP sessions and OpenSSL with AES-256-GCM. Enable sodium for encrypted AI credentials. PHP IMAP is required only for mailbox jobs. Allow the application to create its setup files under `includes` and write uploaded media. Restrict all other write access. The web server must honor the included access rules.
 
-| Starting point | Setup |
-| --- | --- |
-| Existing Likexfollow site without this branch's installer lock | Restore your private `includes/config.php` and media into the new tree. Point the configuration at the correct database. Open `/install.php` and check that it says **Upgrade this panel**. |
-| New site | Create an empty MySQL database and user in hPanel. Leave out `includes/config.php`. Open `/install.php` and enter the database credentials, site URL, administrator email and password. The database user needs table creation and alteration rights for migration. |
-| Earlier installation already locked by this branch | Preserve `includes/config.php`, `includes/access.php`, `includes/ai-key.php` if present, and the media. Run `php /absolute/path/to/public_html/includes/migrate.php` once with PHP CLI, including through a one-time hPanel cron entry. Check the completion message and remove the one-time schedule. Do not reopen the installer. |
+### New installation
 
-For a browser installation, open `includes/setup-key.php` in File Manager after first visiting setup. Enter only the value inside the quotes. Choose an administrator access code separate from the account password. Successful setup creates `includes/access.php` and locks the installer. Store the code in a password manager. Existing users keep their passwords.
+1. In File Manager, confirm that `public_html/install.php` and `public_html/.htaccess` exist. Move the contents out of the ZIP's outer folder if needed. Visit the intended address. A clean homepage also opens setup. Check the domain shown on **Access** before continuing.
+2. Open `includes/setup-key.php` in hPanel File Manager. Paste the line or the code inside the quotes into **Installation code** and press **Continue**. Keep the code private. The installer creates it on first visit.
+3. In hPanel, open **Websites**, manage the site, then open **Databases**. Use a new empty MySQL database and user with permission to create and alter tables and indexes. [Create a database](https://www.hostinger.com/support/1583542-how-to-create-a-new-mysql-database-in-hostinger/) or [find your connection details](https://www.hostinger.com/support/1583552-how-to-find-your-mysql-database-details-in-hostinger/). Enter the full prefixed database name, username and database password. Use `localhost` unless your host specifies another value. **Advanced options** can create a missing database only when the existing MySQL user already has that permission.
+4. Press **Test connection**. This rejects a database containing unrelated tables or accounts. Use **Back** to correct details. The password is never filled back into the form. Temporary connection details are encrypted in the setup session.
+5. Enter your admin email, a password of at least 12 characters and a different admin access code of at least 10 characters. Keep each under 71 bytes. Store both in a password manager. Press **Install panel** once. A successful install opens the confirmation page, creates `includes/access.php`, removes the temporary setup key and locks setup.
+6. Use **Open administrator login**, then **Quick links → Setup & updates** for the launch checklist. It shows saved settings and catalog counts. Verify delivery with each external service.
+
+All setup steps use regular browser forms. JavaScript is optional. If a code is rejected, copy the current file from the same deployment. If the setup session expires after 20 minutes, enable first-party cookies and re-enter the installation code. Use the same key and database to retry an interrupted table migration. Keep private files together and never remove the lock to force a reinstall.
+
+### Existing site
+
+- **Original Likexfollow without a lock.** Restore your trusted `includes/config.php` and media into the clean directory. Check that it points to the intended database. Open `install.php` and confirm **Upgrade this panel**. Verify the installation code as described above. Setup checks for an existing active administrator. Confirm your backup and paused jobs, then create a separate admin access code. The update keeps account passwords and balances.
+- **Already locked.** Preserve `includes/config.php`, `includes/access.php`, `includes/ai-key.php` if present, and your media. After uploading the new files, open **Maintenance → Setup & updates** as an administrator. If the migration scripts have changed or no completed run was recorded, confirm the backup, enter your password and access code and apply the database update. This does not download releases. The same screen shows the last migration time in UTC.
+- **If the updated dashboard cannot open**, run `php /absolute/path/to/public_html/includes/migrate.php` once using PHP CLI or a one-time hPanel cron entry. Confirm completion and remove the temporary schedule. Database structure changes can take effect individually. Resolve reported errors before retrying, or restore the matching backup.
 
 Sign in at `/boss_login.php` with the administrator email, password and access code. Customers use `/login.php` or `/register.php`. On a domain change update `SITE_URL` in the private configuration to the HTTPS base address, including any subdirectory, without a trailing slash. Update the OAuth callback and any merchant or provider URLs registered with outside services.
 

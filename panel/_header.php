@@ -102,6 +102,9 @@ $raw_master_menu=lfAdminGroups();
 // FILTER THE MENU BASED ON PERMISSIONS
 $master_menu = [];
 foreach ($raw_master_menu as $menu) {
+    if ($is_super_admin && $menu['label']==='Maintenance') {
+        array_unshift($menu['children'], ['label'=>'Setup & updates','link'=>'setup.php','icon'=>'fa-tools']);
+    }
     if ($menu['label']==='Users & Staff' && !$is_super_admin) {
         $visible=checkCategoryVisible($menu['label'],$admin_perms,false);
         $tickets=(bool)array_intersect(['view_tickets','reply_tickets'],$admin_perms);
@@ -140,7 +143,7 @@ $pageIcons=[
     'theme_editor'=>'palette','rental_manager'=>'globe','admin_menu_manager'=>'sliders','inbox'=>'inbox',
     'manage_audio'=>'sound','tutorials'=>'play','testimonials'=>'message','menus'=>'menu','settings'=>'sliders',
     'system_controls'=>'grid','google_settings'=>'user','security'=>'shield','vpn_settings'=>'globe','secure_vault'=>'lock',
-    'reports'=>'chart','cron_jobs'=>'clock','activity_log'=>'order','updates_log'=>'layers'
+    'setup'=>'shield','reports'=>'chart','cron_jobs'=>'clock','activity_log'=>'order','updates_log'=>'layers'
 ];
 foreach ($master_menu as $group) {
     $ico=$lfGroups[$group['label']]??'spark';

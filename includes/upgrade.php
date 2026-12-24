@@ -1,4 +1,10 @@
 <?php
+// A completed migration records the exact scripts used, including CLI updates.
+function lfUpgradeRevision(): string
+{
+    return hash('sha256', hash_file('sha256', __FILE__).hash_file('sha256', __DIR__.'/schema.php'));
+}
+
 // Restartable DDL for clean installs and existing Likexfollow databases.
 function lfUpgrade(PDO $db, bool $fresh = false): void
 {
@@ -114,5 +120,9 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
                 }
             }
         }
+        $stamp = $db->prepare("INSERT INTO settings(setting_key,setting_value) VALUES (?,?)
+            ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");
+        $stamp->execute(['lf_schema_applied_utc',gmdate('Y-m-d H:i:s')]);
+        $stamp->execute(['lf_schema_revision',lfUpgradeRevision()]);
     } finally { $db->query("SELECT RELEASE_LOCK(CONCAT('lf-migrate-',MD5(DATABASE())))"); }
 }

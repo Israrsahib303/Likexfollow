@@ -2,6 +2,7 @@
 // Run only against a new disposable MySQL database. No application config or live API calls.
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require_once __DIR__.'/../includes/upgrade.php';
+require_once __DIR__.'/../includes/installer.php';
 require_once __DIR__.'/../includes/checkout.php';
 require_once __DIR__.'/../includes/history.php';
 require_once __DIR__.'/../includes/support.php';
@@ -26,9 +27,29 @@ function expectRefusal(callable $fn, string $what): void {
     throw new RuntimeException($what);
 }
 
+// Fresh setup can only resume an interrupted schema with the same setup key.
+$setupSecret=bin2hex(random_bytes(16));
+check(lfSetupCode("<?php return '$setupSecret';\n")===$setupSecret,'paste setup line');
+check(lfSetupCode("<?php return '$setupSecret'; exit;")==='','reject extra setup content');
+$server=['HTTPS'=>'on','HTTP_HOST'=>'Shop.Example.test','SCRIPT_NAME'=>'/shop/install.php'];
+check(lfSetupUrl($server)==='https://shop.example.test/shop','site path');
+expectRefusal(fn()=>lfSetupUrl(['HTTPS'=>'off']+$server),'https required');
+expectRefusal(fn()=>lfSetupUrl(['HTTP_HOST'=>'user@example.test']+$server),'invalid domain');
+$details=['DB_PASS'=>bin2hex(random_bytes(12))];
+$sealed=lfSetupSeal($details,$setupSecret,'project');
+check(!str_contains(serialize($sealed),$details['DB_PASS']),'hide database password');
+check(lfSetupOpen($sealed,$setupSecret,'project')===$details,'read temporary configuration');
+expectRefusal(fn()=>lfSetupOpen($sealed,$setupSecret,'other'),'bind settings to setup');
+lfSetupCheckEmpty($db,$setupSecret);
+check(!$db->query('SHOW TABLES')->fetch(),'test connection leaves an empty database unchanged');
+lfSetupCheckEmpty($db,$setupSecret,true);
+expectRefusal(fn()=>lfSetupCheckEmpty($db,bin2hex(random_bytes(16))),'other setup cannot resume');
 lfUpgrade($db,true);
+lfSetupCheckEmpty($db,$setupSecret,true);
 lfUpgrade($db);
+check($db->query("SELECT setting_value FROM settings WHERE setting_key='lf_schema_revision'")->fetchColumn()===lfUpgradeRevision(),'migration version saved');
 $db->exec("INSERT INTO users(email,password_hash) VALUES('one@example.test','disabled'),('two@example.test','disabled')");
+expectRefusal(fn()=>lfSetupCheckEmpty($db,$setupSecret,true),'do not replace existing accounts');
 $db->exec("INSERT INTO smm_providers(name,api_url,api_key) VALUES('Unused','https://example.invalid',''),('Test','https://example.invalid','')");
 $db->exec("INSERT INTO smm_services(provider_id,service_id,name,category,base_price,service_rate,min,max,has_refill,has_cancel,dripfeed)
     VALUES (2,42,'Design','Brand',300,500,1,10000,1,1,1)");
