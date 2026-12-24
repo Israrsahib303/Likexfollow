@@ -1,7 +1,10 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('manage_products');
 include '_header.php';
 
 $action = $_GET['action'] ?? 'list';
+if ($_SERVER['REQUEST_METHOD']!=='POST' && $action==='delete') $action='list';
 $product_id = $_GET['id'] ?? 0;
 $error = '';
 $success = '';
@@ -13,7 +16,7 @@ $categories = $stmt_cats->fetchAll();
 $upload_dir = __DIR__ . '/../assets/img/icons/';
 
 // --- Handle Form Submissions (Create/Update) ---
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && $action!=='delete') {
     $name = sanitize($_POST['name']);
     $description = sanitize($_POST['description']);
     $proof_link = sanitize($_POST['proof_link']); // NAYA FIELD
@@ -58,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 }
 
 // ... (Baaki ka code waisa hi rahe ga) ...
-if ($action == 'delete' && $product_id) {
+if ($_SERVER['REQUEST_METHOD']==='POST' && $action == 'delete' && $product_id) {
     try {
         $stmt = $db->prepare("DELETE FROM products WHERE id = ?");
         $stmt->execute([$product_id]);
@@ -107,7 +110,7 @@ if ($action == 'list') {
                     </td>
                     <td class="action-buttons">
                         <a href="products.php?action=edit&id=<?php echo $p['id']; ?>" class="btn-edit">Edit</a>
-                        <a href="products.php?action=delete&id=<?php echo $p['id']; ?>" class="btn-delete" onclick="return confirm('Are you sure?');">Delete</a>
+                        <form method="post" action="products.php?action=delete&id=<?php echo $p['id']; ?>" style="display:inline"><?=lfFormField()?><button type="submit" class="btn-delete" onclick="return confirm('Are you sure?');">Delete</button></form>
                     </td>
                 </tr>
                 <?php endforeach; ?>
@@ -118,7 +121,7 @@ if ($action == 'list') {
 <?php elseif ($action == 'add' || $action == 'edit'): ?>
     <h2><?php echo ($action == 'edit') ? 'Edit Product' : 'Add New Product'; ?></h2>
     
-    <form action="products.php?action=<?php echo $action; ?><?php echo $product_id ? '&id='.$product_id : ''; ?>" method="POST" enctype="multipart/form-data" class="admin-form">
+    <form action="products.php?action=<?php echo $action; ?><?php echo $product_id ? '&id='.$product_id : ''; ?>" method="POST" enctype="multipart/form-data" class="admin-form"><?=lfFormField()?>
         <div class="form-group">
             <label for="name">Product Name (e.g., Netflix)</label>
             <input type="text" id="name" name="name" class="form-control" value="<?php echo sanitize($product['name'] ?? ''); ?>" required>

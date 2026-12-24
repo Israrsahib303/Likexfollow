@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('access_settings');
 include '_header.php';
 
 // --- ADD TUTORIAL ---
@@ -15,8 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['add_video'])) {
 }
 
 // --- DELETE TUTORIAL ---
-if (isset($_GET['delete'])) {
-    $db->prepare("DELETE FROM tutorials WHERE id = ?")->execute([$_GET['delete']]);
+if (isset($_POST['delete'])) {
+    $db->prepare("DELETE FROM tutorials WHERE id = ?")->execute([$_POST['delete']]);
     echo "<script>window.location='tutorials.php';</script>";
 }
 
@@ -38,7 +40,7 @@ function getYoutubeId($url) {
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-primary text-white fw-bold">Add New Video</div>
                 <div class="card-body">
-                    <form method="POST">
+                    <form method="POST"><?=lfFormField()?>
                         <div class="mb-3">
                             <label class="form-label fw-bold">Video Title</label>
                             <input type="text" name="title" class="form-control" placeholder="e.g. How to use Netflix" required>
@@ -86,7 +88,7 @@ function getYoutubeId($url) {
                                     </td>
                                     <td><a href="<?= $v['video_link'] ?>" target="_blank" class="btn btn-sm btn-outline-primary">View</a></td>
                                     <td>
-                                        <a href="?delete=<?= $v['id'] ?>" class="btn btn-sm btn-danger" onclick="return confirm('Delete?')"><i class="fas fa-trash"></i></a>
+                                        <form method="post" style="display:inline"><?=lfFormField()?><button type="submit" name="delete" value="<?= $v['id'] ?>" class="btn btn-sm btn-danger" onclick="return confirm('Delete?')"><i class="fas fa-trash"></i></button></form>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>

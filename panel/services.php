@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('manage_services');
 include '_header.php';
 // Nayi API class ko include karein
 require_once __DIR__ . '/../includes/smm_api.class.php';
@@ -8,7 +10,7 @@ $error = '';
 $success = '';
 
 // --- NAYI LOGIC: API SYNC (Aap ki request ke mutabiq) ---
-if ($action == 'sync') {
+if ($_SERVER['REQUEST_METHOD']==='POST' && $action == 'sync') {
     try {
         // 1. Active provider ko fetch karein
         $stmt_provider = $db->prepare("SELECT * FROM smm_providers WHERE is_active = 1 LIMIT 1");
@@ -160,9 +162,9 @@ $services = $stmt_list->fetchAll();
         <strong>Sync Services with Provider</strong><br>
         <small>This will import new services, update prices (with your profit %), and disable removed services.</small>
     </div>
-    <a href="services.php?action=sync" class="btn-new" onclick="return confirm('Are you sure you want to sync all services? This may take a few minutes.')">
+    <form method="post" action="services.php?action=sync" style="display:inline"><?=lfFormField()?><button type="submit" class="btn-new" onclick="return confirm('Are you sure you want to sync all services? This may take a few minutes.')">
         Sync Now
-    </a>
+    </button></form>
 </div>
 
 <div class="search-box">

@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('edit_orders');
 include '_header.php';
 include '_auth_check.php';
 
@@ -356,7 +358,7 @@ $orders = $stmt->fetchAll();
 
                     <div class="actions">
                         <?php if($o['status'] == 'completed'): ?>
-                            <form method="POST" style="margin:0;" onsubmit="return confirm('Refund Rs <?= $o['total_price'] ?> to wallet?');">
+                            <form method="POST" style="margin:0;" onsubmit="return confirm('Refund Rs <?= $o['total_price'] ?> to wallet?');"><?=lfFormField()?>
                                 <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
                                 <button type="submit" name="refund_order" class="btn-icon btn-refund" title="Refund">
                                     <i class="fas fa-undo"></i>
@@ -364,7 +366,7 @@ $orders = $stmt->fetchAll();
                             </form>
                         <?php endif; ?>
 
-                        <form method="POST" style="margin:0;" onsubmit="return confirm('Delete permanently?');">
+                        <form method="POST" style="margin:0;" onsubmit="return confirm('Delete permanently?');"><?=lfFormField()?>
                             <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
                             <button type="submit" name="delete_order" class="btn-icon btn-delete" title="Delete">
                                 <i class="fas fa-trash"></i>

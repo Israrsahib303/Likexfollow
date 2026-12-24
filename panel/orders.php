@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('edit_orders');
 include '_header.php';
 require_once __DIR__ . '/../includes/wallet.class.php';
 
@@ -262,7 +264,7 @@ body { background-color: #f3f4f6; }
                             <td class="text-end">
                                 <div class="d-inline-flex gap-1">
                                     <?php if ($st == 'pending'): ?>
-                                    <form method="POST" style="margin:0;">
+                                    <form method="POST" style="margin:0;"><?=lfFormField()?>
                                         <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
                                         <input type="hidden" name="action" value="approve">
                                         <button type="submit" class="btn-icon btn-approve" title="Approve">
@@ -272,7 +274,7 @@ body { background-color: #f3f4f6; }
                                     <?php endif; ?>
 
                                     <?php if ($st == 'pending' || $st == 'completed'): ?>
-                                    <form method="POST" style="margin:0;" onsubmit="return confirm('Cancel Order & Refund?');">
+                                    <form method="POST" style="margin:0;" onsubmit="return confirm('Cancel Order & Refund?');"><?=lfFormField()?>
                                         <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
                                         <input type="hidden" name="action" value="cancel">
                                         <button type="submit" class="btn-icon btn-cancel" title="Cancel & Refund">
@@ -310,7 +312,7 @@ body { background-color: #f3f4f6; }
 
 <div class="modal fade" id="credsModal" tabindex="-1">
     <div class="modal-dialog">
-        <form method="POST" class="modal-content">
+        <form method="POST" class="modal-content"><?=lfFormField()?>
             <div class="modal-header">
                 <h5 class="modal-title fw-bold">Manage Access Details</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>

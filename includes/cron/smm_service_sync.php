@@ -156,34 +156,10 @@ try {
                 $final_desc = $desc;
                 $final_refill = $refill;
                 $final_cancel = $cancel;
-                $final_avg = ($avg !== 'N/A' && $avg !== '') ? $avg : 'Instant / 1-2 Hours';
+                $final_avg = ($avg !== 'N/A' && $avg !== '') ? $avg : 'N/A';
 
                 // 🧠 2. SMART EXTRACTOR: Agar API ne description NAHI bheji (provider nakhre kar raha hai)
-                if (empty($final_desc)) {
-                    $name_lower = strtolower($name);
-                    
-                    // Naam se REFILL detect karo
-                    if (strpos($name_lower, 'refill') !== false || strpos($name_lower, 'guarantee') !== false || strpos($name_lower, '♻️') !== false || strpos($name_lower, 'r30') !== false || strpos($name_lower, 'r60') !== false) {
-                        $final_refill = 1;
-                    }
-                    
-                    // Naam se CANCEL detect karo
-                    if (strpos($name_lower, 'cancel') !== false || strpos($name_lower, '❌') !== false) {
-                        $final_cancel = 1;
-                    }
-
-                    // Ek zordaar Auto-Description generate kar do
-                    $refill_txt = $final_refill ? "✅ Yes (Guaranteed)" : "❌ No Refill (Non-Guaranteed)";
-                    $cancel_txt = $final_cancel ? "✅ Available" : "❌ Not Available";
-                    
-                    $final_desc = "🔥 **Service Details:**\n";
-                    $final_desc .= "🔹 **Start Time:** " . $final_avg . "\n";
-                    $final_desc .= "♻️ **Refill:** " . $refill_txt . "\n";
-                    $final_desc .= "🛑 **Cancel Option:** " . $cancel_txt . "\n";
-                    $final_desc .= "⚡ **Speed:** Super Fast\n";
-                    $final_desc .= "💎 **Quality:** High Quality Accounts\n\n";
-                    $final_desc .= "*(Note: Information auto-extracted from provider)*";
-                }
+                if ($final_desc === '') $final_desc = $existing['description'] ?? '';
 
                 // 3. Agar tumne Admin panel se manually koi Description/Refill set kar diya hai, 
                 // toh API ya Auto-Extractor usko kharab nahi karega! Priority hamesha tumhari!

@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('manage_products');
 // Enable Error Reporting
 error_reporting(E_ALL);
 ini_set('display_errors', 0);
@@ -71,8 +73,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_download'])) {
 }
 
 // --- 2. HANDLE DELETE ---
-if (isset($_GET['delete'])) {
-    $db->prepare("DELETE FROM products WHERE id = ? AND is_digital = 1")->execute([$_GET['delete']]);
+if (isset($_POST['delete'])) {
+    $db->prepare("DELETE FROM products WHERE id = ? AND is_digital = 1")->execute([$_POST['delete']]);
     echo "<script>window.location='downloads_manager.php';</script>";
 }
 
@@ -141,7 +143,7 @@ $categories = $db->query("SELECT * FROM categories")->fetchAll();
                             </td>
                             <td class="text-end pe-4">
                                 <button class="btn btn-sm btn-primary" onclick='editDownload(<?= json_encode($p) ?>)'><i class="fas fa-edit"></i></button>
-                                <a href="?delete=<?= $p['id'] ?>" class="btn btn-sm btn-danger" onclick="return confirm('Delete this file product?')"><i class="fas fa-trash"></i></a>
+                                <form method="post" style="display:inline"><?=lfFormField()?><button type="submit" name="delete" value="<?= $p['id'] ?>" class="btn btn-sm btn-danger" onclick="return confirm('Delete this file product?')"><i class="fas fa-trash"></i></button></form>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -154,7 +156,7 @@ $categories = $db->query("SELECT * FROM categories")->fetchAll();
 
 <div class="modal fade" id="dlModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
-        <form method="POST" enctype="multipart/form-data" class="modal-content">
+        <form method="POST" enctype="multipart/form-data" class="modal-content"><?=lfFormField()?>
             <div class="modal-header bg-light">
                 <h5 class="modal-title fw-bold" id="modalTitle">Add New Digital Product</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>

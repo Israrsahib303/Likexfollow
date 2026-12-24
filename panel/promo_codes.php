@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('access_settings');
 include '_header.php';
 requireAdmin();
 
@@ -6,15 +8,15 @@ $error = '';
 $success = '';
 
 // --- DELETE LOGIC ---
-if (isset($_GET['delete'])) {
-    $id = (int)$_GET['delete'];
+if (isset($_POST['delete'])) {
+    $id = (int)$_POST['delete'];
     $stmt = $db->prepare("DELETE FROM promo_codes WHERE id=?");
     $stmt->execute([$id]);
     $success = "Promo Code Deleted Successfully!";
 }
 
 // --- CREATE LOGIC ---
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && !isset($_POST['delete'])) {
     $code = strtoupper(sanitize($_POST['code']));
     $bonus = (float)$_POST['bonus'];
     $min = (float)$_POST['min'];
@@ -285,7 +287,7 @@ $codes = $db->query("SELECT * FROM promo_codes ORDER BY id DESC")->fetchAll();
             <h3>✨ Create New Coupon</h3>
         </div>
         <div class="card-body">
-            <form method="POST">
+            <form method="POST"><?=lfFormField()?>
                 <div class="form-grid">
                     <div class="form-group">
                         <label>Promo Code Name</label>
@@ -371,9 +373,9 @@ $codes = $db->query("SELECT * FROM promo_codes ORDER BY id DESC")->fetchAll();
                                 </span>
                             </td>
                             <td style="text-align:right;">
-                                <a href="promo_codes.php?delete=<?= $c['id'] ?>" class="btn-action-del" onclick="return confirm('Are you sure you want to delete the code <?= sanitize($c['code']) ?>? This cannot be undone.')">
+                                <form method="post" style="display:inline"><?=lfFormField()?><button type="submit" name="delete" value="<?= $c['id'] ?>" class="btn-action-del" onclick="return confirm('Are you sure you want to delete the code <?= sanitize($c['code']) ?>? This cannot be undone.')">
                                     <span>🗑️</span> Delete
-                                </a>
+                                </button></form>
                             </td>
                         </tr>
                         <?php endforeach; ?>

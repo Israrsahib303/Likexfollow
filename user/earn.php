@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('customer');
 include '_header.php';
 
 $success = '';
@@ -9,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['submit_video'])) {
     $link = trim($_POST['video_link']);
     $platform = sanitize($_POST['platform']);
     
-    if (empty($link) || !filter_var($link, FILTER_VALIDATE_URL)) {
+    if (empty($link) || !filter_var($link, FILTER_VALIDATE_URL) || !in_array(parse_url($link,PHP_URL_SCHEME),['https','http'],true)) {
         $error = "Please enter a valid Video URL.";
     } else {
         $check = $db->prepare("SELECT id FROM user_testimonials WHERE video_link = ?");
@@ -162,7 +164,7 @@ $logs = $history->fetchAll();
 
         <div class="submit-box">
             <span class="sb-title">Submit Video Link</span>
-            <form method="POST">
+            <form method="POST"><?=lfFormField()?>
                 <input type="hidden" name="platform" id="selected_platform" value="TikTok">
 
                 <div class="plat-grid">

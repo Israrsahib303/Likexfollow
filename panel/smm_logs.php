@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('owner');
 include '_header.php';
 requireAdmin();
 
@@ -190,7 +192,7 @@ if (file_exists($file_path)) {
                 </select>
             </form>
 
-            <form action="" method="POST" onsubmit="return confirm('Are you sure you want to clear this log file?');">
+            <form action="" method="POST" onsubmit="return confirm('Are you sure you want to clear this log file?');"><?=lfFormField()?>
                 <input type="hidden" name="clear_log" value="1">
                 <button type="submit" class="btn-clear" title="Delete all logs in this file">
                     <i class="fas fa-trash-alt"></i> Clear

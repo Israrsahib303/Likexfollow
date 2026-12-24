@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('access_settings');
 include '_header.php';
 requireAdmin();
 
@@ -215,7 +217,7 @@ $logs = $db->query("SELECT * FROM service_updates ORDER BY created_at DESC")->fe
 <div class="apple-container">
     <div class="header-group">
         <h1 class="apple-title">📢 Service Updates Log</h1>
-        <form method="POST" style="margin: 0; width: 100%; max-width: max-content;">
+        <form method="POST" style="margin: 0; width: 100%; max-width: max-content;"><?=lfFormField()?>
             <button name="clear" class="btn-apple-destructive" onclick="return confirm('Clear all logs? This action cannot be undone.')" aria-label="Clear All History">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px;"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
                 Clear All History

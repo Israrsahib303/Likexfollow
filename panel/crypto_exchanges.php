@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('add_balance');
 include '_header.php';
 requireAdmin();
 
@@ -74,7 +76,7 @@ $exchanges = $db->query("SELECT * FROM crypto_exchanges ORDER BY id DESC")->fetc
                     <h5 class="mb-0 fw-bold"><i class="fa-solid fa-plus-circle me-2"></i>New Method</h5>
                 </div>
                 <div class="card-body p-4 bg-light bg-opacity-25">
-                    <form method="POST" enctype="multipart/form-data">
+                    <form method="POST" enctype="multipart/form-data"><?=lfFormField()?>
                         
                         <div class="row g-2 mb-3">
                             <div class="col-8">
@@ -188,7 +190,7 @@ $exchanges = $db->query("SELECT * FROM crypto_exchanges ORDER BY id DESC")->fetc
                                             </div>
                                         </td>
                                         <td>
-                                            <form method="POST">
+                                            <form method="POST"><?=lfFormField()?>
                                                 <input type="hidden" name="toggle_id" value="<?= $ex['id'] ?>">
                                                 <input type="hidden" name="current_status" value="<?= $ex['status'] ?>">
                                                 <?php if($ex['status']): ?>
@@ -203,7 +205,7 @@ $exchanges = $db->query("SELECT * FROM crypto_exchanges ORDER BY id DESC")->fetc
                                             </form>
                                         </td>
                                         <td class="text-end pe-4">
-                                            <form method="POST" class="d-inline" onsubmit="return confirm('Delete this method permanently?');">
+                                            <form method="POST" class="d-inline" onsubmit="return confirm('Delete this method permanently?');"><?=lfFormField()?>
                                                 <input type="hidden" name="delete_id" value="<?= $ex['id'] ?>">
                                                 <button class="btn btn-icon btn-sm btn-soft-danger text-danger rounded-circle" data-bs-toggle="tooltip" title="Delete">
                                                     <i class="fa-solid fa-trash"></i>

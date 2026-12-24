@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('manage_services');
 // ================================================================
 // 1. AJAX HANDLER (EXECUTES BEFORE HEADER TO PREVENT HTML LEAK)
 // ================================================================
@@ -28,55 +30,20 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['ajax_action'])) {
         exit;
     }
 
-    // HELPER: ROBUST CURL (FIREWALL BYPASS)
-    function robustApiRequest($url, $postData) {
-        $ch = curl_init();
-        curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_POST, 1);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($postData));
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        // Bypass SSL & Firewall
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-        curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
-        
-        $response = curl_exec($ch);
-        $err = curl_error($ch);
-        curl_close($ch);
-
-        if ($err) return ['status' => 'error', 'message' => "CURL Error: $err"];
-        return ['status' => 'success', 'data' => $response];
-    }
-
     // ACTION: FETCH DATA (Gets ALL services to process locally for speed)
     if ($_POST['ajax_action'] == 'get_provider_data') {
         global $db;
         $pid = (int)$_POST['provider_id'];
         
-        $stmt = $db->prepare("SELECT * FROM smm_providers WHERE id=?");
+        $stmt = $db->prepare("SELECT * FROM smm_providers WHERE is_active=1 AND api_url<>'manual_internal' AND id=?");
         $stmt->execute([$pid]);
         $prov = $stmt->fetch(PDO::FETCH_ASSOC);
         
         if(!$prov) { echo json_encode(['error' => 'Provider Not Found']); exit; }
 
-        $res = robustApiRequest($prov['api_url'], ['key' => $prov['api_key'], 'action' => 'services']);
-        
-        if ($res['status'] === 'error') {
-            echo json_encode(['error' => $res['message']]); 
-            exit;
-        }
-
-        // Clean Response
-        $cleanData = trim($res['data']);
-        $services = json_decode($cleanData, true);
-
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            $preview = htmlspecialchars(substr($cleanData, 0, 100));
-            echo json_encode(['error' => "Provider returned Invalid JSON. Preview: $preview"]);
-            exit;
-        }
+        $res=(new SmmApi($prov['api_url'],$prov['api_key']))->getServices();
+        if (!$res['success']) {echo json_encode(['error'=>'Catalog unavailable. Check the provider settings.']);exit;}
+        $services=$res['services'];
 
         // Extract Categories
         $categories = [];
@@ -180,7 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
         $cat = $db->query("SELECT * FROM smm_sub_categories WHERE id=$id")->fetch();
         if($cat) {
             $fullCatName = $cat['main_app'] . ' - ' . $cat['sub_cat_name'];
-            $db->prepare("DELETE FROM smm_services WHERE category=?")->execute([$fullCatName]);
+            $db->prepare("UPDATE smm_services SET is_active=0,manually_deleted=1 WHERE category=?")->execute([$fullCatName]);
             $db->prepare("DELETE FROM smm_sub_categories WHERE id=?")->execute([$id]);
             $success = "Category & Linked Services Deleted! 🗑️";
         }
@@ -280,7 +247,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
 
 // --- FETCH DATA ---
 try {
-    $providers = $db->query("SELECT * FROM smm_providers")->fetchAll(PDO::FETCH_ASSOC);
+    $providers = $db->query("SELECT id,name,profit_margin FROM smm_providers WHERE is_active=1 AND api_url<>'manual_internal'")->fetchAll(PDO::FETCH_ASSOC);
 } catch (Exception $e) { $providers = []; }
 
 try {
@@ -463,7 +430,7 @@ sort($mainApps);
                 </div>
                 <div style="display:flex; gap:5px;">
                     <button onclick='editCat(<?= json_encode($c) ?>)' class="btn btn-soft" style="padding:5px 10px;"><i class="fa fa-pen"></i></button>
-                    <form method="POST" onsubmit="return confirm('⚠️ Delete this category AND all its services?');">
+                    <form method="POST" onsubmit="return confirm('⚠️ Delete this category AND all its services?');"><?=lfFormField()?>
                         <input type="hidden" name="action" value="delete">
                         <input type="hidden" name="id" value="<?= $c['id'] ?>">
                         <button class="btn btn-danger" style="padding:5px 10px;"><i class="fa fa-trash"></i></button>
@@ -498,7 +465,7 @@ sort($mainApps);
             <button onclick="switchTab('import')" id="tab_import" class="btn btn-soft" style="padding:8px 15px;">2. Import Services</button>
         </div>
 
-        <form method="POST" enctype="multipart/form-data" id="detailsForm">
+        <form method="POST" enctype="multipart/form-data" id="detailsForm"><?=lfFormField()?>
             <input type="hidden" name="action" value="save">
             <input type="hidden" name="id" id="inp_id" value="0">
             
@@ -587,7 +554,7 @@ sort($mainApps);
                 </div>
             </div>
 
-            <form method="POST" id="importForm" onsubmit="return validateImport()">
+            <form method="POST" id="importForm" onsubmit="return validateImport()"><?=lfFormField()?>
                 <input type="hidden" name="action" value="import_selected">
                 <input type="hidden" name="target_cat_id" id="imp_target_id">
                 <input type="hidden" name="provider_id" id="imp_provider_id_hidden">
@@ -743,6 +710,7 @@ function fetchProviderData(selectElement) {
     }
     
     let fd = new FormData();
+    fd.append('lf_form_key','<?=lfFormKey()?>');
     fd.append('ajax_action', 'get_provider_data');
     fd.append('provider_id', pid);
 

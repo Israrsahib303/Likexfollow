@@ -1,17 +1,12 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('owner');
 include '_header.php'; 
 requireAdmin();
 
 
-// --- 1. CLEAR LOGS ---
-if (isset($_GET['clear_all'])) {
-    $db->query("TRUNCATE TABLE admin_logs");
-    echo "<script>window.location.href='activity_log.php';</script>";
-    exit;
-}
-
 // --- 2. FETCH LOGS ---
-$page = (int)($_GET['page'] ?? 1);
+$page = max(1,(int)($_GET['page'] ?? 1));
 $per_page = 25; // Increased per page
 $offset = ($page - 1) * $per_page;
 
@@ -191,9 +186,7 @@ $total_pages = ceil($total_count / $per_page);
                 </select>
             </div>
             
-            <a href="?clear_all=1" class="btn-clear" onclick="return confirm('⚠️ ARE YOU SURE? This will wipe all history permanently.')">
-                <i class="fa-solid fa-trash-can"></i> Wipe Logs
-            </a>
+
         </div>
     </div>
 

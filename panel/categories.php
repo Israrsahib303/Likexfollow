@@ -1,13 +1,16 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('manage_products');
 include '_header.php';
 
 $action = $_GET['action'] ?? 'list';
+if ($_SERVER['REQUEST_METHOD']!=='POST' && $action==='delete') $action='list';
 $category_id = $_GET['id'] ?? 0;
 $error = '';
 $success = '';
 
 // --- Handle Form Submissions (Create/Update) ---
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && $action!=='delete') {
     $name = sanitize($_POST['name']);
     $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $name)));
     $icon = sanitize($_POST['icon']);
@@ -33,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 }
 
 // --- Handle Deletion ---
-if ($action == 'delete' && $category_id) {
+if ($_SERVER['REQUEST_METHOD']==='POST' && $action == 'delete' && $category_id) {
     try {
         $stmt = $db->prepare("DELETE FROM categories WHERE id = ?");
         $stmt->execute([$category_id]);
@@ -94,7 +97,7 @@ if ($action == 'list') {
                     </td>
                     <td class="action-buttons">
                         <a href="categories.php?action=edit&id=<?php echo $cat['id']; ?>" class="btn-edit">Edit</a>
-                        <a href="categories.php?action=delete&id=<?php echo $cat['id']; ?>" class="btn-delete" onclick="return confirm('Are you sure?');">Delete</a>
+                        <form method="post" action="categories.php?action=delete&id=<?php echo $cat['id']; ?>" style="display:inline"><?=lfFormField()?><button type="submit" class="btn-delete" onclick="return confirm('Are you sure?');">Delete</button></form>
                     </td>
                 </tr>
                 <?php endforeach; ?>
@@ -105,7 +108,7 @@ if ($action == 'list') {
 <?php elseif ($action == 'add' || $action == 'edit'): ?>
     <h2><?php echo ($action == 'edit') ? 'Edit Category' : 'Add New Category'; ?></h2>
     
-    <form action="categories.php?action=<?php echo $action; ?><?php echo $category_id ? '&id='.$category_id : ''; ?>" method="POST" class="admin-form">
+    <form action="categories.php?action=<?php echo $action; ?><?php echo $category_id ? '&id='.$category_id : ''; ?>" method="POST" class="admin-form"><?=lfFormField()?>
         <div class="form-group">
             <label for="name">Category Name (e.g., Streaming)</label>
             <input type="text" id="name" name="name" class="form-control" value="<?php echo sanitize($category['name'] ?? ''); ?>" required>

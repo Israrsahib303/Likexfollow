@@ -1,6 +1,8 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('manage_services');
 // --- 0. SETUP & AJAX HANDLER (MUST BE AT TOP) ---
-session_start();
+
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/helpers.php';
 
@@ -269,7 +271,7 @@ $services_json = json_encode($services_raw);
         <div class="card">
             <h3><i class="fa-solid fa-sliders"></i> Bulk Editor</h3>
             
-            <form id="bulkForm">
+            <form method="post" id="bulkForm"><?=lfFormField()?>
                 <input type="hidden" name="ajax_action" value="1">
 
                 <div class="form-group">

@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('owner');
 include '_header.php';
 
 // --- 1. APPROVE REWARD ---
@@ -60,8 +62,8 @@ if (isset($_POST['unban_id'])) {
 }
 
 // --- 4. REJECT PENDING ---
-if (isset($_GET['reject'])) {
-    $id = (int)$_GET['reject'];
+if (isset($_POST['reject'])) {
+    $id = (int)$_POST['reject'];
     $db->prepare("UPDATE user_testimonials SET status = 'rejected' WHERE id = ?")->execute([$id]);
     echo "<script>window.location='testimonials.php';</script>";
 }
@@ -134,12 +136,12 @@ $history = $db->query("SELECT t.*, u.email, u.status as u_status FROM user_testi
                         <td><a href="<?= $row['video_link'] ?>" target="_blank" class="btn-act btn-view"><i class="fas fa-external-link-alt"></i> Watch</a></td>
                         <td><?= date('d M, h:i A', strtotime($row['created_at'])) ?></td>
                         <td>
-                            <form method="POST" style="display:flex; align-items:center;">
+                            <form method="POST" style="display:flex; align-items:center;"><?=lfFormField()?>
                                 <input type="hidden" name="approve_id" value="<?= $row['id'] ?>">
                                 <input type="hidden" name="user_id" value="<?= $row['user_id'] ?>">
                                 <input type="number" name="reward_amount" class="inp-reward" placeholder="PKR" required>
                                 <button type="submit" class="btn-act btn-approve"><i class="fas fa-check"></i> Pay</button>
-                                <a href="?reject=<?= $row['id'] ?>" class="btn-act btn-reject ms-2" onclick="return confirm('Reject?')"><i class="fas fa-times"></i></a>
+                                <form method="post" style="display:inline"><?=lfFormField()?><button type="submit" name="reject" value="<?= $row['id'] ?>" class="btn-act btn-reject ms-2" onclick="return confirm('Reject?')"><i class="fas fa-times"></i></button></form>
                             </form>
                         </td>
                     </tr>
@@ -183,14 +185,14 @@ $history = $db->query("SELECT t.*, u.email, u.status as u_status FROM user_testi
                         <td><a href="<?= $row['video_link'] ?>" target="_blank" class="btn-act btn-view">Check Video</a></td>
                         <td>
                             <?php if($is_banned): ?>
-                                <form method="POST" onsubmit="return confirm('Unban this user? They will be able to login again.')">
+                                <form method="POST" onsubmit="return confirm('Unban this user? They will be able to login again.')"><?=lfFormField()?>
                                     <input type="hidden" name="unban_id" value="<?= $row['user_id'] ?>">
                                     <button type="submit" class="btn-act btn-unban">
                                         <i class="fas fa-unlock"></i> Unban User
                                     </button>
                                 </form>
                             <?php elseif($row['status'] == 'approved'): ?>
-                                <form method="POST" onsubmit="return confirm('⚠️ DANGER: Deduct money & BAN user?')">
+                                <form method="POST" onsubmit="return confirm('⚠️ DANGER: Deduct money & BAN user?')"><?=lfFormField()?>
                                     <input type="hidden" name="ban_id" value="<?= $row['id'] ?>">
                                     <input type="hidden" name="user_id" value="<?= $row['user_id'] ?>">
                                     <button type="submit" class="btn-act btn-reject">

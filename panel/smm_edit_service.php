@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('manage_services');
 include '_header.php';
 
 $is_category_edit = isset($_GET['category']);
@@ -313,7 +315,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php if ($is_category_edit && !$error): ?>
         <div class="ios-card">
             <div class="card-body">
-                <form action="smm_edit_service.php?category=<?php echo urlencode($category_name); ?>" method="POST">
+                <form action="smm_edit_service.php?category=<?php echo urlencode($category_name); ?>" method="POST"><?=lfFormField()?>
                     <div class="form-group">
                         <label class="form-label">Current Name</label>
                         <input type="text" class="form-control" value="<?php echo sanitize($category_name); ?>" disabled style="opacity: 0.6;">
@@ -334,7 +336,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php elseif ($service): ?>
         <div class="ios-card">
             <div class="card-body">
-                <form action="smm_edit_service.php?id=<?php echo $service['id']; ?>" method="POST">
+                <form action="smm_edit_service.php?id=<?php echo $service['id']; ?>" method="POST"><?=lfFormField()?>
                     
                     <div class="form-group">
                         <label class="form-label" for="name">Service Name</label>

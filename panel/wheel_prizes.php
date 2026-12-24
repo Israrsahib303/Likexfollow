@@ -1,13 +1,16 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('access_settings');
 include '_header.php';
 
 $action = $_GET['action'] ?? 'list';
+if ($_SERVER['REQUEST_METHOD']!=='POST' && $action==='delete') $action='list';
 $prize_id = $_GET['id'] ?? 0;
 $error = '';
 $success = '';
 
 // --- Handle Form Submissions (Create/Update) ---
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && $action!=='delete') {
     $label = sanitize($_POST['label']);
     $amount = (float)$_POST['amount'];
     $probability = (int)$_POST['probability'];
@@ -36,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 }
 
 // --- Handle Deletion ---
-if ($action == 'delete' && $prize_id) {
+if ($_SERVER['REQUEST_METHOD']==='POST' && $action == 'delete' && $prize_id) {
     try {
         $stmt = $db->prepare("DELETE FROM wheel_prizes WHERE id = ?");
         $stmt->execute([$prize_id]);
@@ -426,9 +429,9 @@ if ($action == 'list') {
                                         <a href="wheel_prizes.php?action=edit&id=<?= $p['id']; ?>" class="btn-icon btn-edit" title="Edit">
                                             <i class="fa-solid fa-pen"></i>
                                         </a>
-                                        <a href="wheel_prizes.php?action=delete&id=<?= $p['id']; ?>" class="btn-icon btn-delete" title="Delete" onclick="return confirm('Delete this prize?');">
+                                        <form method="post" action="wheel_prizes.php?action=delete&id=<?= $p['id']; ?>" style="display:inline"><?=lfFormField()?><button type="submit" class="btn-icon btn-delete" title="Delete" onclick="return confirm('Delete this prize?');">
                                             <i class="fa-solid fa-trash"></i>
-                                        </a>
+                                        </button></form>
                                     </div>
                                 </td>
                             </tr>
@@ -444,7 +447,7 @@ if ($action == 'list') {
         <div class="ios-card" style="max-width: 600px; margin: 0 auto;">
             <h2 style="margin-top:0; margin-bottom:20px; font-size:20px;"><?= ($action == 'edit') ? 'Edit Prize' : 'New Prize'; ?></h2>
             
-            <form action="wheel_prizes.php?action=<?= $action; ?><?= $prize_id ? '&id='.$prize_id : ''; ?>" method="POST">
+            <form action="wheel_prizes.php?action=<?= $action; ?><?= $prize_id ? '&id='.$prize_id : ''; ?>" method="POST"><?=lfFormField()?>
                 
                 <div class="form-group">
                     <label class="form-label">Label (Text on Wheel)</label>

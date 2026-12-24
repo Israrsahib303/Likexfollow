@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('access_settings');
 include '_header.php';
 requireAdmin();
 
@@ -128,7 +130,7 @@ function styleMap($k) { $map=['fontSize'=>'font-size','bg'=>'background-color','
 </head>
 <body>
 
-<form id="saveForm" method="POST" class="sidebar">
+<form id="saveForm" method="POST" class="sidebar"><?=lfFormField()?>
     <input type="hidden" name="design_data" id="jsonOutput">
     
     <div class="sb-header">

@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('access_settings');
 include '_header.php'; 
 
 // --- BACKEND LOGIC (Same) ---
@@ -15,17 +17,17 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['add_broadcast'])) {
     echo "<script>window.location='broadcast.php?success=1';</script>";
 }
 
-if (isset($_GET['delete'])) {
-    $db->prepare("DELETE FROM broadcasts WHERE id = ?")->execute([$_GET['delete']]);
+if (isset($_POST['delete'])) {
+    $db->prepare("DELETE FROM broadcasts WHERE id = ?")->execute([$_POST['delete']]);
     echo "<script>window.location='broadcast.php';</script>";
 }
-if (isset($_GET['activate'])) {
+if (isset($_POST['activate'])) {
     $db->query("UPDATE broadcasts SET is_active = 0");
-    $db->prepare("UPDATE broadcasts SET is_active = 1 WHERE id = ?")->execute([$_GET['activate']]);
+    $db->prepare("UPDATE broadcasts SET is_active = 1 WHERE id = ?")->execute([$_POST['activate']]);
     echo "<script>window.location='broadcast.php';</script>";
 }
-if (isset($_GET['deactivate'])) {
-    $db->prepare("UPDATE broadcasts SET is_active = 0 WHERE id = ?")->execute([$_GET['deactivate']]);
+if (isset($_POST['deactivate'])) {
+    $db->prepare("UPDATE broadcasts SET is_active = 0 WHERE id = ?")->execute([$_POST['deactivate']]);
     echo "<script>window.location='broadcast.php';</script>";
 }
 
@@ -209,7 +211,7 @@ $broadcasts = $db->query("SELECT * FROM broadcasts ORDER BY id DESC")->fetchAll(
                     <h3>Create New</h3>
                 </div>
                 <div class="b-card-body">
-                    <form method="POST">
+                    <form method="POST"><?=lfFormField()?>
                         <div class="form-group">
                             <label class="form-label">Broadcast Type</label>
                             <div class="type-grid">
@@ -312,11 +314,11 @@ $broadcasts = $db->query("SELECT * FROM broadcasts ORDER BY id DESC")->fetchAll(
                                     </td>
                                     <td style="text-align:right;">
                                         <?php if(!$b['is_active']): ?>
-                                            <a href="?activate=<?= $b['id'] ?>" class="action-btn btn-edit">✔️</a>
+                                            <form method="post" style="display:inline"><?=lfFormField()?><button type="submit" name="activate" value="<?= $b['id'] ?>" class="action-btn btn-edit">✔️</button></form>
                                         <?php else: ?>
-                                            <a href="?deactivate=<?= $b['id'] ?>" class="action-btn btn-edit">⏸️</a>
+                                            <form method="post" style="display:inline"><?=lfFormField()?><button type="submit" name="deactivate" value="<?= $b['id'] ?>" class="action-btn btn-edit">⏸️</button></form>
                                         <?php endif; ?>
-                                        <a href="?delete=<?= $b['id'] ?>" class="action-btn btn-del" onclick="return confirm('Delete?')">🗑</a>
+                                        <form method="post" style="display:inline"><?=lfFormField()?><button type="submit" name="delete" value="<?= $b['id'] ?>" class="action-btn btn-del" onclick="return confirm('Delete?')">🗑</button></form>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>

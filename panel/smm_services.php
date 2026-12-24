@@ -1,7 +1,9 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('manage_services');
 // --- ERROR REPORTING ON (Taaki blank page na aaye) ---
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+ini_set('display_errors', 0);
+ini_set('display_startup_errors', 0);
 error_reporting(E_ALL);
 
 include '_header.php';
@@ -14,7 +16,7 @@ if (file_exists($apiFile)) {
 
 $action = $_GET['action'] ?? 'list';
 $error = '';
-$success = $_GET['success'] ?? '';
+$success = lfE($_GET['success'] ?? '');
 
 // --- SCAN ICONS FOR DROPDOWN ---
 $iconDir = __DIR__ . '/../assets/img/icons/';
@@ -33,23 +35,23 @@ if (is_dir($iconDir)) {
 // =========================================================
 
 // --- 0. NEW: BULK ACTIONS HANDLER ---
-if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['bulk_action'])) {
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['bulk_action']) && !isset($_POST['archive_all']) && !isset($_POST['archive_category'])) {
     $ids = $_POST['services'] ?? [];
     if (!empty($ids)) {
         $idList = implode(',', array_map('intval', $ids));
         
         if ($_POST['bulk_action'] == 'enable') {
-            $db->query("UPDATE smm_services SET is_active=1,owner_disabled=0 WHERE id IN ($idList)");
+            $db->query("UPDATE smm_services SET is_active=1,owner_disabled=0,manually_deleted=0 WHERE id IN ($idList)");
             $success = "✅ Selected services have been Activated.";
         } elseif ($_POST['bulk_action'] == 'disable') {
             $db->query("UPDATE smm_services SET is_active=0,owner_disabled=1 WHERE id IN ($idList)");
             $success = "⛔ Selected services have been Disabled.";
         } elseif ($_POST['bulk_action'] == 'delete') {
             $db->query("UPDATE smm_services SET manually_deleted=1, is_active=0 WHERE id IN ($idList)");
-            $success = "🗑️ Selected services moved to trash.";
+            $success = "🗑️ Selected services archived.";
         } elseif ($_POST['bulk_action'] == 'price_inc') {
             $percent = (float)$_POST['bulk_amount'];
-            if ($percent != 0) {
+            if (is_finite($percent) && $percent > 0 && $percent <= 10000) {
                 $db->query("UPDATE smm_services SET service_rate = service_rate * (1 + $percent/100) WHERE id IN ($idList)");
                 $success = "💲 Prices updated by {$percent}% for selected services.";
             }
@@ -57,29 +59,16 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['bulk_action'])) {
     }
 }
 
-// --- 1. DELETE ACTIONS ---
-if ($action == 'delete_all' && isAdmin()) {
-    try {
-        $db->query("SET FOREIGN_KEY_CHECKS = 0");
-        $db->query("TRUNCATE TABLE smm_services");
-        $db->query("TRUNCATE TABLE smm_categories");
-        $db->query("SET FOREIGN_KEY_CHECKS = 1");
-        $success = "🗑️ All services & categories wiped successfully.";
-        echo "<script>window.location.href='smm_services.php?success=" . urlencode($success) . "';</script>";
-        exit;
-    } catch (Exception $e) { $error = $e->getMessage(); }
-}
-
-if ($action == 'delete_service' && isset($_GET['id'])) {
-    $id = (int)$_GET['id'];
-    $db->prepare("UPDATE smm_services SET is_active=0, manually_deleted=1 WHERE id=?")->execute([$id]);
-    $success = "Service removed.";
-}
-
-if ($action == 'delete_category' && isset($_GET['cat'])) {
-    $cat = urldecode($_GET['cat']);
-    $db->prepare("UPDATE smm_services SET is_active=0, manually_deleted=1 WHERE category=?")->execute([$cat]);
-    $success = "Category removed.";
+// Archive services while keeping historical orders, provider references and category metadata.
+if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['archive_all'])) {
+    if (!$is_super_admin) {http_response_code(403);exit('Owner access required.');}
+    $db->exec('UPDATE smm_services SET is_active=0,owner_disabled=1,manually_deleted=1');
+    logActivity('services','Archived all services');
+    $success='All services archived.';
+} elseif ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['archive_category'])) {
+    lfQuery($db,'UPDATE smm_services SET is_active=0,owner_disabled=1,manually_deleted=1 WHERE category=?',[$_POST['archive_category']]);
+    logActivity('services','Archived a service category');
+    $success='Services in this category archived.';
 }
 
 // --- 2. ADD MANUAL SERVICE (FIXED SQL ERROR & FEATURES) ---
@@ -214,23 +203,6 @@ if ($action == 'import_final' && $_SERVER['REQUEST_METHOD'] == 'POST') {
                     if ($d_val === '1' || $d_val === 'true' || $d_val === 'yes' || $d_val === true) $drip = 1;
                 }
 
-                // 🧠 SMART EXTRACTOR (If desc is empty)
-                if (empty($desc)) {
-                    $name_lower = strtolower($name);
-                    if (strpos($name_lower, 'refill') !== false || strpos($name_lower, 'guarantee') !== false || strpos($name_lower, '♻️') !== false) {
-                        $refill = 1;
-                    }
-                    if (strpos($name_lower, 'cancel') !== false || strpos($name_lower, '❌') !== false) {
-                        $cancel = 1;
-                    }
-                    
-                    $refill_txt = $refill ? "✅ Yes (Guaranteed)" : "❌ No Refill";
-                    $cancel_txt = $cancel ? "✅ Available" : "❌ Not Available";
-                    $final_avg = ($avg !== 'N/A' && $avg !== '') ? $avg : 'Instant / 1-2 Hours';
-                    
-                    $desc = "🔥 **Service Details:**\n🔹 **Start Time:** " . $final_avg . "\n♻️ **Refill:** " . $refill_txt . "\n🛑 **Cancel Option:** " . $cancel_txt . "\n⚡ **Speed:** Super Fast\n💎 **Quality:** High Quality Accounts\n\n*(Note: Information auto-extracted from provider)*";
-                }
-
                 $db->prepare("INSERT IGNORE INTO smm_categories (name, is_active) VALUES (?, 1)")->execute([$category]);
                 
                 $check = $db->prepare("SELECT id FROM smm_services WHERE provider_id=? AND service_id=?");
@@ -260,12 +232,13 @@ if ($action == 'import_final' && $_SERVER['REQUEST_METHOD'] == 'POST') {
 
 // --- FETCH DATA FOR LIST ---
 $show = $_GET['show'] ?? 'active';
-$where = "WHERE s.manually_deleted = 0"; 
+$where=$show==='archived'?"WHERE s.manually_deleted=1":"WHERE s.manually_deleted=0";
 if ($show == 'active') $where .= " AND s.is_active = 1";
 if ($show == 'disabled') $where .= " AND s.is_active = 0";
 
 $search = $_GET['search'] ?? '';
-if ($search) $where .= " AND (s.name LIKE '%$search%' OR s.category LIKE '%$search%')";
+$args=[];
+if (is_string($search) && $search!=='') { $where.=' AND (s.name LIKE ? OR s.category LIKE ?)'; $args=["%$search%","%$search%"]; }
 
 // Filter by Provider
 $prov_filter = $_GET['provider'] ?? '';
@@ -276,7 +249,8 @@ try {
     // Check if sort_order exists, otherwise fallback to ID
     $sql = "SELECT s.*, p.name as provider_name FROM smm_services s LEFT JOIN smm_providers p ON s.provider_id = p.id $where ORDER BY s.category ASC, s.name ASC";
     
-    $stmt = $db->query($sql);
+    $stmt = $db->prepare($sql);
+    $stmt->execute($args);
     if($stmt) {
         $services = $stmt->fetchAll();
     } else {
@@ -315,7 +289,7 @@ try {
 }
 
 // Fetch Providers
-$local_providers = $db->query("SELECT * FROM smm_providers WHERE is_active=1")->fetchAll();
+$local_providers = $db->query("SELECT id,name,profit_margin FROM smm_providers WHERE is_active=1 AND api_url<>'manual_internal'")->fetchAll();
 ?>
 
 <link href="https://fonts.googleapis.com/css2?family=San+Francisco+Pro+Display:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -471,7 +445,7 @@ $local_providers = $db->query("SELECT * FROM smm_providers WHERE is_active=1")->
         <div style="font-size:3.5rem; margin-bottom:15px;">🌩️</div>
         <h2 style="margin:0 0 10px; font-weight:700;">Select Provider</h2>
         <p style="color:var(--ios-text-sec); margin-bottom:30px; font-size:15px;">Choose an API to pull services from.</p>
-        <form action="smm_services.php?action=import_step2" method="POST">
+        <form action="smm_services.php?action=import_step2" method="POST"><?=lfFormField()?>
             <select name="provider_id" class="ios-input" style="padding:16px; font-size:16px; margin-bottom:25px;">
                 <?php foreach($local_providers as $prov): ?>
                     <option value="<?= $prov['id'] ?>"><?= htmlspecialchars($prov['name']) ?></option>
@@ -483,19 +457,20 @@ $local_providers = $db->query("SELECT * FROM smm_providers WHERE is_active=1")->
     </div>
 <?php return; endif; ?>
 
-<?php if ($action == 'import_step2'): ?>
+<?php if ($action == 'import_step2' && $_SERVER['REQUEST_METHOD']==='POST'): ?>
     <?php 
-    $pid = $_POST['provider_id'];
+    $pid = (int)$_POST['provider_id'];
     $stmt = $db->prepare("SELECT * FROM smm_providers WHERE id=?");
     $stmt->execute([$pid]);
     $provider = $stmt->fetch();
+    if (!$provider || !$provider['is_active']) exit('Choose an enabled provider.');
     $api = new SmmApi($provider['api_url'], $provider['api_key']);
     $res = $api->getServices();
-    if(!$res['success']) die("<div style='padding:50px; text-align:center;'><h3>API Error</h3><p>".$res['error']."</p><a href='smm_services.php' class='ios-btn btn-light'>Go Back</a></div>");
+    if(!$res['success']) die("<div style='padding:50px; text-align:center;'><h3>API Error</h3><p>".lfE($res['error'])."</p><a href='smm_services.php' class='ios-btn btn-light'>Go Back</a></div>");
     $api_services = $res['services'];
     ?>
     <div style="padding:20px;">
-        <form action="smm_services.php?action=import_final" method="POST" id="bulkImportForm">
+        <form action="smm_services.php?action=import_final" method="POST" id="bulkImportForm"><?=lfFormField()?>
             <input type="hidden" name="provider_id" value="<?= $pid ?>">
             
             <textarea name="api_raw_data" style="display:none;"><?= htmlspecialchars(json_encode($api_services)) ?></textarea>
@@ -525,8 +500,8 @@ $local_providers = $db->query("SELECT * FROM smm_providers WHERE is_active=1")->
                         <tbody>
                             <?php foreach($api_services as $s): $sid=$s['service']; ?>
                             <tr>
-                                <td><input type="checkbox" value="<?= $sid ?>" class="import-check" checked></td>
-                                <td><span class="id-box"><?= $sid ?></span></td>
+                                <td><input type="checkbox" value="<?= (int)$sid ?>" class="import-check" checked></td>
+                                <td><span class="id-box"><?= (int)$sid ?></span></td>
                                 <td>
                                     <b style="color:#333;"><?= htmlspecialchars($s['name']) ?></b>
                                 </td>
@@ -606,9 +581,9 @@ $local_providers = $db->query("SELECT * FROM smm_providers WHERE is_active=1")->
 </div>
 
 <?php if ($success): ?><div style="background:#ECFDF5; color:#047857; padding:16px; border-radius:16px; margin-bottom:20px; border:1px solid #A7F3D0; font-weight:600; display:flex; align-items:center; gap:10px; box-shadow:var(--shadow-sm);"><i class="fa fa-check-circle"></i> <?= $success ?></div><?php endif; ?>
-<?php if ($error): ?><div style="background:#FEF2F2; color:#B91C1C; padding:16px; border-radius:16px; margin-bottom:20px; border:1px solid #FECACA; font-weight:600; display:flex; align-items:center; gap:10px; box-shadow:var(--shadow-sm);"><i class="fa fa-exclamation-circle"></i> <?= $error ?></div><?php endif; ?>
+<?php if ($error): ?><div style="background:#FEF2F2; color:#B91C1C; padding:16px; border-radius:16px; margin-bottom:20px; border:1px solid #FECACA; font-weight:600; display:flex; align-items:center; gap:10px; box-shadow:var(--shadow-sm);"><i class="fa fa-exclamation-circle"></i> <?= lfE($error) ?></div><?php endif; ?>
 
-<form method="POST" id="mainForm">
+<form method="POST" id="mainForm"><?=lfFormField()?>
     <div class="controls-panel" style="background:white; padding:18px; border-radius:20px; margin-bottom:30px; box-shadow:var(--shadow-sm); display:flex; flex-wrap:wrap; gap:15px; align-items:center; justify-content:space-between; border:1px solid rgba(0,0,0,0.02);">
         
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -616,22 +591,23 @@ $local_providers = $db->query("SELECT * FROM smm_providers WHERE is_active=1")->
             <a href="smm_services.php?action=import_step1" class="ios-btn btn-light"><i class="fa fa-cloud-download"></i> Import</a>
             
             <select name="bulk_action" class="ios-input" style="width:auto; font-weight:600; min-width:160px; padding:10px 14px;" onchange="toggleBulkPrice(this)">
-                <option value="">⚡ Bulk Actions</option>
-                <option value="enable">✅ Enable Selected</option>
-                <option value="disable">⛔ Disable Selected</option>
-                <option value="delete">🗑️ Delete Selected</option>
-                <option value="price_inc">💲 Increase Price %</option>
+                <option value="">Bulk actions</option>
+                <option value="enable">Enable or restore selected</option>
+                <option value="disable">Disable selected</option>
+                <option value="delete">Archive selected</option>
+                <option value="price_inc">Increase price %</option>
             </select>
-            <input type="number" name="bulk_amount" id="bulk_price_input" class="ios-input" placeholder="%" style="width:80px; display:none; padding:10px;">
+            <input type="number" name="bulk_amount" id="bulk_price_input" class="ios-input" min="0.01" max="10000" step="0.01" placeholder="%" style="width:80px; display:none; padding:10px;">
             <button class="ios-btn btn-light" onclick="return confirm('Apply this action to selected services?')">Apply</button>
             
-            <a href="smm_services.php?action=delete_all" class="ios-btn btn-red" onclick="return confirm('⚠️ EXTREME WARNING ⚠️\n\nThis will delete ALL Services and ALL Categories permanently.\n\nThis action cannot be undone!\n\nAre you sure?')"><i class="fa fa-trash-can"></i> Delete Everything</a>
+            <?php if ($is_super_admin): ?><button type="submit" class="ios-btn btn-red" name="archive_all" value="1" onclick="return confirm('Archive every service? Existing orders will stay available.')">Archive all</button><?php endif; ?>
         </div>
 
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
             <div style="display:flex; gap:5px; background:#E8E8ED; padding:4px; border-radius:99px;">
                 <a href="smm_services.php?show=active" class="ios-btn <?= $show=='active'?'btn-blue':'btn-transparent' ?>" style="border-radius:99px; padding:8px 16px;">Active</a>
-                <a href="smm_services.php?show=disabled" class="ios-btn <?= $show=='disabled'?'btn-blue':'btn-transparent' ?>" style="border-radius:99px; padding:8px 16px;">Disabled</a>
+                <a href="smm_services.php?show=archived" class="ios-btn btn-light">Archived</a>
+                <a href="smm_services.php?show=disabled"  class="ios-btn <?= $show=='disabled'?'btn-blue':'btn-transparent' ?>" style="border-radius:99px; padding:8px 16px;">Disabled</a>
             </div>
             
             <select class="ios-input" style="width:auto; padding:10px 14px;" onchange="window.location.href='smm_services.php?provider='+this.value">
@@ -662,7 +638,7 @@ $local_providers = $db->query("SELECT * FROM smm_providers WHERE is_active=1")->
                     <?= htmlspecialchars($cat) ?> 
                     <span class="badge bg-blue-soft"><?= count($list) ?></span>
                 </div>
-                <a href="smm_services.php?action=delete_category&cat=<?= urlencode($cat) ?>" class="ios-btn btn-red" style="padding:8px 14px; font-size:11px;" onclick="return confirm('Delete entire category?')">Delete</a>
+                <button type="submit" name="archive_category" value="<?=lfE($cat)?>" class="ios-btn btn-red" onclick="return confirm('Archive this category’s services?')">Archive category</button>
             </div>
             
             <div class="table-container">
@@ -733,7 +709,7 @@ $local_providers = $db->query("SELECT * FROM smm_providers WHERE is_active=1")->
 
 <div id="addModal" class="ios-modal-overlay">
     <div class="ios-modal">
-        <form action="smm_services.php?action=add_manual_save" method="POST" style="display:flex; flex-direction:column; height:100%;">
+        <form action="smm_services.php?action=add_manual_save" method="POST" style="display:flex; flex-direction:column; height:100%;"><?=lfFormField()?>
             <div class="modal-head">
                 <div>
                     <h3 style="margin:0; font-size:18px; font-weight:700;">✨ Add Manual Service</h3>

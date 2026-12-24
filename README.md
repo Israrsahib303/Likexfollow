@@ -72,6 +72,14 @@ POST the exact JSON bytes as `application/json` to `/payment_webhook.php?method=
 
 The customer dashboard and order history check for updates every 30 seconds. Open conversations check for new messages every 15 seconds. Order again opens a fresh order at the current price. The customer enters a target and confirms before a debit. It is available for eligible single orders. Filtered order and wallet CSV exports are limited to the newest 10,000 matching entries.
 
+## Encrypted backups
+
+Open **System controls → Encrypted backup** as the owner. Enable PHP Zip with AES-256 read and write support and a private temporary directory outside the website. Enter your admin password and access code, then choose a separate archive password. Keep the password apart from the downloaded ZIP. Each entry is read back and checked against a SHA-256 digest before download. Files are not sent to Google Drive.
+
+Database exports contain the base tables of the configured database. Use a dedicated database. Custom views, triggers and procedures need a separate host backup. A full export also includes application files, media and private keys, excluding logs, symlinks, SQL dumps and backup directories. Pause writes and jobs for a consistent file and database pair. For large sites, use host backups if PHP time or temporary storage limits prevent completion.
+
+Restore on a private staging host first. Extract with an AES-capable ZIP tool outside the web root. Verify the files against SHA256.json. Import database.sql into an empty database. Restore the matching application, keys and media, adjust private DB settings, disable external integrations and check login, wallet balances and order history before cutover. Never upload the archive or SQL file into public_html.
+
 ## Scheduled jobs
 
 In hPanel use PHP CLI with the absolute script path under `public_html/includes/cron`. For example, set the minute schedule on `php /absolute/path/to/public_html/includes/cron/smm_order_placer.php`. Substitute your actual account path and use the same PHP version as the website. Run one schedule per job.

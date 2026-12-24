@@ -1,8 +1,11 @@
 <?php
+require_once __DIR__.'/../includes/form_access.php';
+lfFormAccess('manage_products');
 include '_header.php';
 
 $product_id = $_GET['product_id'] ?? 0;
 $action = $_GET['action'] ?? 'list';
+if ($_SERVER['REQUEST_METHOD']!=='POST' && $action==='delete') $action='list';
 $variation_id = $_GET['id'] ?? 0;
 $error = '';
 $success = '';
@@ -19,7 +22,7 @@ if (!$product) {
 }
 
 // --- Handle Form Submissions (Create/Update) ---
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && $action!=='delete') {
     $type = sanitize($_POST['type']);
     $duration_months = (int)$_POST['duration_months'];
     $price = (float)$_POST['price'];
@@ -45,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 }
 
 // --- Handle Deletion ---
-if ($action == 'delete' && $variation_id) {
+if ($_SERVER['REQUEST_METHOD']==='POST' && $action == 'delete' && $variation_id) {
     try {
         $stmt = $db->prepare("DELETE FROM product_variations WHERE id = ? AND product_id = ?");
         $stmt->execute([$variation_id, $product_id]);
@@ -111,7 +114,7 @@ if ($action == 'list') {
                     </td>
                     <td class="action-buttons">
                         <a href="variations.php?product_id=<?php echo $product_id; ?>&action=edit&id=<?php echo $var['id']; ?>" class="btn-edit">Edit</a>
-                        <a href="variations.php?product_id=<?php echo $product_id; ?>&action=delete&id=<?php echo $var['id']; ?>" class="btn-delete" onclick="return confirm('Are you sure?');">Delete</a>
+                        <form method="post" action="variations.php?product_id=<?php echo $product_id; ?>&action=delete&id=<?php echo $var['id']; ?>" style="display:inline"><?=lfFormField()?><button type="submit" class="btn-delete" onclick="return confirm('Are you sure?');">Delete</button></form>
                     </td>
                 </tr>
                 <?php endforeach; ?>
@@ -122,7 +125,7 @@ if ($action == 'list') {
 <?php elseif ($action == 'add' || $action == 'edit'): ?>
     <h2><?php echo ($action == 'edit') ? 'Edit Variation' : 'Add New Variation'; ?></h2>
     
-    <form action="variations.php?product_id=<?php echo $product_id; ?>&action=<?php echo $action; ?><?php echo $variation_id ? '&id='.$variation_id : ''; ?>" method="POST" class="admin-form">
+    <form action="variations.php?product_id=<?php echo $product_id; ?>&action=<?php echo $action; ?><?php echo $variation_id ? '&id='.$variation_id : ''; ?>" method="POST" class="admin-form"><?=lfFormField()?>
         <div class="form-group">
             <label for="type">Type (e.g., Shared, Private, Semi-Private)</label>
             <input type="text" id="type" name="type" class="form-control" value="<?php echo sanitize($variation['type'] ?? 'Shared'); ?>" required>
