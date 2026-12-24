@@ -12,6 +12,7 @@ if (isset($_GET['service']) && (int)$_GET['service']>0) {
 }
 
 $error=match($_GET['error']??'') {
+    'google_link'=>'Sign in with your existing password to connect Google. You can also leave the box unchecked to sign in normally.',
     'google_failed'=>'Google sign-in could not be completed. Try again.',
     'otp_mail'=>'A sign-in code could not be sent. Wait a minute or contact support.',
     default=>isset($_GET['banned'])?'Account unavailable. Contact support.':''
@@ -19,7 +20,7 @@ $error=match($_GET['error']??'') {
 $ban_reason='';
 $ban_contact=0;
 $ip_address=$_SERVER['REMOTE_ADDR']??'';
-if ($_SERVER['REQUEST_METHOD']==='GET' && !isLoggedIn() && isset($_COOKIE['remember_me'])) {
+if ($_SERVER['REQUEST_METHOD']==='GET' && !isset($_SESSION['lf_google_link']) && !isLoggedIn() && isset($_COOKIE['remember_me'])) {
     if (lfResumeCustomer($db,(string)$_COOKIE['remember_me'])) redirect('user/index.php');
     lfRememberCookie('');
 }
@@ -54,6 +55,9 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         } else {
             clearLoginAttempts($db,$ip_address);
             try {
+                if (isset($_POST['connect_google']) && ($_SESSION['lf_google_link']['id']??null)===(int)$u['id']) {
+                    $_SESSION['lf_google_link']['confirmed']=true;
+                } else unset($_SESSION['lf_google_link']);
                 if ($u['two_step_auth']) {
                     session_regenerate_id(true);
                     lfSendCode($db,(int)$u['id'],'login');
@@ -289,6 +293,9 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         <?php endif; ?>
 
         <form action="login.php" method="POST" id="loginForm">
+            <?php if (($_SESSION['lf_google_link']['expires']??0)>=time()): ?>
+            <label><input type="checkbox" name="connect_google" value="1"> Connect my verified Google account after sign-in</label>
+            <?php endif; ?>
             <input type="hidden" name="csrf_token" value="<?php echo generateCsrfToken(); ?>">
             
             <div class="form-group" data-tooltip="Enter your registered email">

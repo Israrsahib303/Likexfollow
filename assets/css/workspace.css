@@ -316,3 +316,12 @@ html.il-site[data-area=customer] body,html.il-site[data-area=admin] body{backgro
 #owner-setup dd{margin:0;font-weight:600;overflow-wrap:anywhere;text-align:end;color:var(--il-ink)}
 #owner-setup .lf-install-links{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
 #owner-setup .il-path{padding:15px}
+
+.il-site .lf-connect .il-panel{min-width:0;overflow-wrap:anywhere}
+.il-site .lf-connect summary{color:var(--il-tone);cursor:pointer;font-weight:650;padding:8px 0}
+.il-site .lf-connect summary svg{vertical-align:middle;margin-right:6px}
+.il-site .lf-connect .il-buttons{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.il-site .lf-connect .lf-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.il-site .lf-connect code{white-space:normal;color:var(--il-tone);overflow-wrap:anywhere}
+.il-site .lf-connect .il-form>details{border-top:1px solid var(--il-rule);padding-top:10px}
+.il-site .lf-connect .il-form p{font-size:14px;line-height:1.55;color:var(--il-muted)}

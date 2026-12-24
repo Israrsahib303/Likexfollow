@@ -28,10 +28,29 @@ All setup steps use regular browser forms. JavaScript is optional. If a code is 
 ### Existing site
 
 - **Original Likexfollow without a lock.** Restore your trusted `includes/config.php` and media into the clean directory. Check that it points to the intended database. Open `install.php` and confirm **Upgrade this panel**. Verify the installation code as described above. Setup checks for an existing active administrator. Confirm your backup and paused jobs, then create a separate admin access code. The update keeps account passwords and balances.
-- **Already locked.** Preserve `includes/config.php`, `includes/access.php`, `includes/ai-key.php` if present, and your media. After uploading the new files, open **Maintenance → Setup & updates** as an administrator. If the migration scripts have changed or no completed run was recorded, confirm the backup, enter your password and access code and apply the database update. This does not download releases. The same screen shows the last migration time in UTC.
+- **Already locked.** Preserve `includes/config.php`, `includes/access.php`, `includes/ai-key.php` and `includes/integration-key.php` if present, and your media. After uploading the new files, open **Maintenance → Setup & updates** as an administrator. If the migration scripts have changed or no completed run was recorded, confirm the backup, enter your password and access code and apply the database update. This does not download releases. The same screen shows the last migration time in UTC.
 - **If the updated dashboard cannot open**, run `php /absolute/path/to/public_html/includes/migrate.php` once using PHP CLI or a one-time hPanel cron entry. Confirm completion and remove the temporary schedule. Database structure changes can take effect individually. Resolve reported errors before retrying, or restore the matching backup.
 
 Sign in at `/boss_login.php` with the administrator email, password and access code. Customers use `/login.php` or `/register.php`. On a domain change update `SITE_URL` in the private configuration to the HTTPS base address, including any subdirectory, without a trailing slash. Update the OAuth callback and any merchant or provider URLs registered with outside services.
+
+## Connections and payment verification
+
+The migration encrypts existing provider keys, SMTP passwords, Google client secrets, inbox passwords and vault entries. Keep `includes/integration-key.php` private with the matching database backup. It is created on demand. Run the migration once after upgrading. Re-enter each affected credential if you cannot restore the original key. Never add private files to Git. Rotate credentials previously visible in repository history before connecting live services.
+
+- **Providers** use an HTTPS API v2 address on port 443 with a public IPv4 address and no embedded credentials. Check the balance, confirm currency and import the catalog. Changing an endpoint requires a new key. Disable a linked provider to preserve its service and order history.
+- **Google** uses the exact callback shown under Google Config. Existing password accounts must confirm linking while signing in. The email second step remains in effect. See the [Google web application flow](https://developers.google.com/identity/protocols/oauth2/web-server).
+- **NayaPay** needs PHP IMAP in the cron runtime and a dedicated mailbox. Set the exact sender and receiving mail server ID from a known genuine receipt. The receiver must remove forged Authentication-Results headers. The importer checks the first result for DKIM and DMARC aligned with the sender, then looks for one transaction ID and one PKR amount. Review unmatched messages manually. Previously imported unverified rows need manual review. Use manual confirmation if the mailbox cannot guarantee trustworthy results. Do a small end-to-end test with your own account before enabling this.
+- **Manual transfers** can use any account you are eligible to receive money through. Verify settlement independently. Adding a name or logo does not establish merchant access.
+
+### Signed settlement adapter
+
+In **Payment methods**, enter a random shared signing secret of 32–128 printable characters and save. Only a trusted integration server should know it. Copy the webhook URL from the saved method. A merchant-specific adapter must first validate the merchant notification, receiving account, order binding and final settlement. Map the merchant checkout to the pending panel deposit when creating the checkout. Never use an unverified customer transaction ID alone. This interface expects the following normalized payload, not raw provider notifications.
+
+```json
+{"event_id":"settlement.87654","deposit_id":271,"txn_id":"TX-11489","amount_minor":11025,"currency":"PKR","status":"settled"}
+```
+
+POST the exact JSON bytes as `application/json` to `/payment_webhook.php?method=METHOD_ID`. Send the current Unix timestamp in seconds in `X-LF-Timestamp`. Set `X-LF-Signature` to the lowercase hex returned by PHP `hash_hmac('sha256', $methodId.'.'.$timestamp.'.'.$rawBody, $sharedSecret)`. The timestamp window is five minutes. The amount is in paisa. An identical event returns `duplicate` after the first credit. Re-sign the same bytes on retries. Reconcile 409 conflicts in Payment Logs. Changing the account number requires configuring the secret again. Keep private payment screenshots behind the supplied upload directory rules.
 
 ## Owner checklist
 

@@ -74,7 +74,7 @@ try {
     
     writeLog("Syncing with Rate: 1 USD = $usd_rate PKR");
 
-    $providers = $db->query("SELECT * FROM smm_providers WHERE is_active = 1")->fetchAll(PDO::FETCH_ASSOC);
+    $providers = $db->query("SELECT * FROM smm_providers WHERE is_active = 1 AND api_url<>'manual_internal'")->fetchAll(PDO::FETCH_ASSOC);
     
     $new_count = 0; 
     $upd_count = 0;

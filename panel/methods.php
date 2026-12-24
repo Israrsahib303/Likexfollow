@@ -1,402 +1,148 @@
 <?php
-include '_header.php';
-
-$action = $_GET['action'] ?? 'list';
-$method_id = $_GET['id'] ?? 0;
-$error = '';
-$success = '';
-
-// --- Handle Form Submissions (Create/Update) ---
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    // Basic Details
-    $name = sanitize($_POST['name']);
-    $account_name = sanitize($_POST['account_name']);
-    $account_number = sanitize($_POST['account_number']);
-    $note = sanitize($_POST['note']);
-    $is_active = isset($_POST['is_active']) ? 1 : 0;
-    $icon_path = sanitize($_POST['icon_path'] ?? 'default.png'); 
-    
-    // --- NAYE MIN/MAX FIELDS ---
-    $min_amount = (float)($_POST['min_amount'] ?? 0);
-    $max_amount = (float)($_POST['max_amount'] ?? 0);
-
-    // Auto Settings
-    $is_auto = isset($_POST['is_auto']) ? 1 : 0;
-    $auto_mail_server = sanitize($_POST['auto_mail_server']);
-    $auto_email_user = sanitize($_POST['auto_email_user']);
-    $auto_email_pass = sanitize($_POST['auto_email_pass']);
-
+require_once __DIR__.'/_auth_check.php';
+$icons=[''=>'Wallet','easypaisa.png'=>'Easypaisa','jazzcash.png'=>'JazzCash','nayapay.png'=>'NayaPay','sadapay.png'=>'SadaPay'];
+$editId=(int)($_GET['edit']??0);
+$edit=$editId?lfQuery($db,'SELECT * FROM payment_methods WHERE id=?',[$editId])->fetch():null;
+if ($editId && !$edit) {http_response_code(404);exit('Payment method not found.');}
+$notice=$_SESSION['lf_method_notice']??'';
+unset($_SESSION['lf_method_notice']);
+$error='';
+if ($_SERVER['REQUEST_METHOD']==='POST') {
     try {
-        if ($action == 'edit' && $method_id) {
-            // Update
-            $stmt = $db->prepare("
-                UPDATE payment_methods 
-                SET name = ?, icon_path = ?, account_name = ?, account_number = ?, note = ?, 
-                    min_amount = ?, max_amount = ?, is_active = ?, 
-                    is_auto = ?, auto_mail_server = ?, auto_email_user = ?, auto_email_pass = ?
-                WHERE id = ?
-            ");
-            $stmt->execute([
-                $name, $icon_path, $account_name, $account_number, $note, 
-                $min_amount, $max_amount, $is_active, 
-                $is_auto, $auto_mail_server, $auto_email_user, $auto_email_pass, 
-                $method_id
-            ]);
-            $success = 'Payment method updated successfully! 🚀';
-        } else {
-            // Create
-            $stmt = $db->prepare("
-                INSERT INTO payment_methods (name, icon_path, account_name, account_number, note, 
-                                           min_amount, max_amount, is_active, 
-                                           is_auto, auto_mail_server, auto_email_user, auto_email_pass) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ");
-            $stmt->execute([
-                $name, $icon_path, $account_name, $account_number, $note,
-                $min_amount, $max_amount, $is_active,
-                $is_auto, $auto_mail_server, $auto_email_user, $auto_email_pass
-            ]);
-            $success = 'New payment method created successfully! 🎉';
-        }
-        $action = 'list';
-    } catch (PDOException $e) {
-        $error = 'Database error: ' . $e->getMessage();
+        if (!verifyCsrfToken($_POST['csrf_token']??'')) throw new DomainException('Reload the form and try again.');
+        $id=lfAtomic($db,function() use ($db,$icons,$editId) {
+            $id=(int)($_POST['id']??0);
+            $action=$_POST['action']??'';
+            $old=$id?lfQuery($db,'SELECT * FROM payment_methods WHERE id=? FOR UPDATE',[$id])->fetch():null;
+            if ($id && !$old) throw new DomainException('Method not found.');
+            if ($action==='toggle' && $old) {
+                lfQuery($db,'UPDATE payment_methods SET is_active=1-is_active WHERE id=?',[$id]);
+            } elseif ($action==='delete' && $old && !$old['is_active']) {
+                if (lfQuery($db,'SELECT id FROM payments WHERE method_id=? OR method=? LIMIT 1',[$id,$old['name']])->fetchColumn()
+                    || lfQuery($db,'SELECT id FROM email_payments WHERE verified_method_id=? LIMIT 1',[$id])->fetchColumn()) {
+                    throw new DomainException('Payment history is attached. Leave this method disabled.');
+                }
+                lfQuery($db,'DELETE FROM payment_methods WHERE id=?',[$id]);
+            } elseif ($action==='save' && $id===$editId) {
+                $data=[];
+                foreach (['name'=>100,'account_name'=>255,'account_number'=>255,'note'=>1800,'icon_path'=>100,
+                    'auto_mail_server'=>253,'auto_email_user'=>254,'mail_sender'=>254,'mail_auth_host'=>253] as $key=>$length) {
+                    $data[$key]=trim($_POST[$key]??'');
+                    if (mb_strlen($data[$key])>$length) throw new DomainException('A field exceeds the permitted length.');
+                }
+                if (!$data['name'] || !$data['account_name'] || !$data['account_number'] || !isset($icons[$data['icon_path']]))
+                    throw new DomainException('Enter the method, account details and a valid icon.');
+                if (lfQuery($db,'SELECT id FROM payment_methods WHERE name=? AND id<>? LIMIT 1',[$data['name'],$id])->fetchColumn())
+                    throw new DomainException('Use a distinct method name.');
+                foreach (['min_amount','max_amount'] as $key) {
+                    $data[$key]=trim($_POST[$key]??'');
+                    if (!preg_match('/^\d{1,8}(?:\.\d{1,2})?$/D',$data[$key])) throw new DomainException('Check the deposit limits in PKR.');
+                }
+                if ((float)$data['max_amount']>0 && (float)$data['max_amount']<(float)$data['min_amount'])
+                    throw new DomainException('The maximum must cover the minimum deposit.');
+                $data['is_active']=(int)isset($_POST['is_active']);
+                $data['is_auto']=(int)isset($_POST['is_auto']);
+                if ($old && ($old['name']!==$data['name'] || $old['account_number']!==$data['account_number'] || (int)$old['is_auto']!==$data['is_auto'])) {
+                    if (lfQuery($db,"SELECT 1 FROM payments WHERE (method_id=? OR method=?) AND status='pending' LIMIT 1",[$id,$old['name']])->fetchColumn())
+                        throw new DomainException('Reconcile pending payments before changing this account or method name.');
+                    if ($old['name']!==$data['name'] && lfQuery($db,'SELECT 1 FROM payments WHERE method_id=? OR method=? LIMIT 1',[$id,$old['name']])->fetchColumn())
+                        throw new DomainException('Leave the name on historical payments intact and create a new method.');
+                }
+                $data['auto_email_pass']='';
+                if ($data['is_auto']) {
+                    if (stripos(str_replace(' ','',$data['name']),'nayapay')===false || !lfNetworkHost($data['auto_mail_server'])
+                        || !lfNetworkHost($data['mail_auth_host']) || !filter_var($data['mail_sender'],FILTER_VALIDATE_EMAIL)
+                        || !filter_var($data['auto_email_user'],FILTER_VALIDATE_EMAIL)) {
+                        throw new DomainException('NayaPay needs an IMAP host, mailbox, exact sender and trusted authentication server.');
+                    }
+                    $password=$_POST['auto_email_pass']??'';
+                    $data['auto_email_pass']=$password!==''?lfProtect($password,lfInboxPurpose($data)):
+                        ($old && lfInboxPurpose($data)===lfInboxPurpose($old)?$old['auto_email_pass']:'');
+                    if (!$data['auto_email_pass']) throw new DomainException('Enter the app password for this mailbox.');
+                }
+                $hook=trim($_POST['callback_secret']??'');
+                if ($hook!=='' && (strlen($hook)<32 || strlen($hook)>128 || !preg_match('/^[!-~]+$/D',$hook)))
+                    throw new DomainException('Use a random signing secret of 32 to 128 printable characters.');
+                if ($data['is_auto'] && $hook!=='') throw new DomainException('Select a single source for automatic payment verification.');
+                if ($old) {
+                    $sets=implode('=?,',array_keys($data)).'=?';
+                    lfQuery($db,"UPDATE payment_methods SET $sets WHERE id=?",[...array_values($data),$id]);
+                } else {
+                    $keys=implode(',',array_keys($data));
+                    $slots=implode(',',array_fill(0,count($data),'?'));
+                    lfQuery($db,"INSERT INTO payment_methods ($keys) VALUES ($slots)",array_values($data));
+                    $id=(int)$db->lastInsertId();
+                }
+                if ($hook!=='' || $data['is_auto'] || isset($_POST['disconnect']) || ($old && $old['account_number']!==$data['account_number'])) {
+                    lfQuery($db,'UPDATE payment_methods SET callback_secret=? WHERE id=?',
+                        [isset($_POST['disconnect'])?'':lfProtect($hook,'receipt:'.$id),$id]);
+                }
+            } else throw new DomainException('Check the selected method.');
+            logActivity('payments',$action.' payment method #'.$id);
+            return $id;
+        });
+        $_SESSION['lf_method_notice']='Payment settings saved.';
+        header('Location: methods.php',true,303);exit;
+    } catch(Throwable $e) {
+        $error=$e instanceof DomainException?$e->getMessage():'Unable to save these payment settings.';
     }
 }
-
-// --- Handle Deletion ---
-if ($action == 'delete' && $method_id) {
-    try {
-        $stmt = $db->prepare("DELETE FROM payment_methods WHERE id = ?");
-        $stmt->execute([$method_id]);
-        $success = 'Payment method deleted permanently! 🗑️';
-        $action = 'list';
-    } catch (PDOException $e) {
-        $error = 'Failed to delete method.';
-    }
-}
-
-// --- Load Data for Views ---
-$method = null;
-if (($action == 'edit' || $action == 'add') && $method_id) {
-    $stmt = $db->prepare("SELECT * FROM payment_methods WHERE id = ?");
-    $stmt->execute([$method_id]);
-    $method = $stmt->fetch();
-}
-if ($action == 'list') {
-    $stmt = $db->query("SELECT * FROM payment_methods ORDER BY name ASC");
-    $methods = $stmt->fetchAll();
-}
+$methods=$db->query("SELECT id,name,is_active,min_amount,max_amount,is_auto,COALESCE(callback_secret,'')<>'' AS signed_hook FROM payment_methods ORDER BY id")->fetchAll();
+include __DIR__.'/_header.php';
 ?>
-
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-
-<style>
-    /* ==============================================
-       🔥 NEW APPLE iOS SETTINGS THEME (STABLE) 🔥
-       ============================================== */
-    * {
-        box-sizing: border-box; /* YEH FIX KAREGA OVERFLOW ISSUE KO */
-        margin: 0;
-        padding: 0;
-    }
-       
-    body { 
-        background-color: #f2f2f7; /* iOS background color */
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; 
-        overflow-x: hidden; 
-        color: #1c1c1e;
-    }
-    
-    .ios-container { 
-        width: 100%; 
-        max-width: 1200px; 
-        margin: 0 auto; 
-        padding: 20px; 
-    }
-    
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-    .anim-fade { animation: fadeIn 0.4s ease-out both; }
-    
-    /* Headers & Text */
-    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; flex-wrap: wrap; gap: 15px; }
-    .page-title { font-size: 2rem; font-weight: 800; letter-spacing: -0.5px; color: #000; margin: 0; }
-    .page-subtitle { color: #8e8e93; font-size: 0.95rem; font-weight: 500; margin-top: 4px; }
-
-    /* Cards */
-    .ios-card { 
-        background: #ffffff; 
-        border-radius: 16px; 
-        box-shadow: 0 4px 15px rgba(0,0,0,0.02); 
-        padding: 25px; 
-        margin-bottom: 25px;
-        border: 1px solid #e5e5ea;
-    }
-    
-    /* Alerts */
-    .ios-alert { padding: 16px 20px; border-radius: 12px; margin-bottom: 25px; font-weight: 600; display: flex; align-items: center; gap: 12px; font-size: 0.95rem; }
-    .alert-success { background: #e8f5e9; color: #166534; border: 1px solid #bbf7d0; }
-    .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
-
-    /* Buttons */
-    .btn-ios-primary { background: #007aff; color: #fff; border: none; padding: 12px 24px; border-radius: 10px; font-weight: 700; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; font-size: 0.95rem; }
-    .btn-ios-primary:hover { background: #005bb5; transform: scale(0.98); }
-
-    .btn-ios-secondary { background: #e5e5ea; color: #1c1c1e; border: none; padding: 12px 24px; border-radius: 10px; font-weight: 700; cursor: pointer; transition: 0.2s; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; font-size: 0.95rem; }
-    .btn-ios-secondary:hover { background: #d1d1d6; }
-
-    .btn-action-edit { background: #f2f2f7; color: #007aff; padding: 8px 16px; border-radius: 8px; font-weight: 600; text-decoration: none; transition: 0.2s; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 5px; border: 1px solid #e5e5ea; }
-    .btn-action-edit:hover { background: #007aff; color: #fff; }
-
-    .btn-action-del { background: #f2f2f7; color: #ff3b30; padding: 8px 16px; border-radius: 8px; font-weight: 600; text-decoration: none; transition: 0.2s; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 5px; border: 1px solid #e5e5ea; margin-left: 5px; }
-    .btn-action-del:hover { background: #ff3b30; color: #fff; }
-
-    /* Tables */
-    .table-wrapper { width: 100%; overflow-x: auto; border-radius: 12px; border: 1px solid #e5e5ea; background: #fff; }
-    .table-ios { width: 100%; border-collapse: collapse; min-width: 800px; }
-    .table-ios th { background: #f2f2f7; padding: 15px; font-weight: 700; text-transform: uppercase; font-size: 0.75rem; color: #8e8e93; text-align: left; border-bottom: 1px solid #d1d1d6; }
-    .table-ios td { padding: 15px; vertical-align: middle; border-bottom: 1px solid #e5e5ea; font-weight: 500; color: #1c1c1e; }
-    .table-ios tr:last-child td { border-bottom: none; }
-    .table-ios tr:hover td { background: #fafafa; }
-
-    .method-icon { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; border: 1px solid #e5e5ea; background: #fff; padding: 4px; }
-    
-    .status-pill { padding: 4px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 700; display: inline-block; }
-    .pill-green { background: #e8f5e9; color: #34c759; }
-    .pill-grey { background: #f2f2f7; color: #8e8e93; }
-    .pill-blue { background: #e3f2fd; color: #007aff; }
-
-    /* Form Layout (Ultra Stable Grid) */
-    .form-section { margin-bottom: 30px; }
-    .section-title { font-size: 1.1rem; font-weight: 700; color: #000; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
-    
-    .form-row { display: flex; gap: 20px; margin-bottom: 15px; }
-    .form-col { flex: 1; min-width: 0; /* min-width:0 is the secret to stop flex items from overflowing */ }
-    
-    .input-label { display: block; font-weight: 600; color: #3a3a3c; margin-bottom: 6px; font-size: 0.9rem; }
-    
-    .ios-input { width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid #d1d1d6; background: #f2f2f7; font-family: 'Inter', sans-serif; font-size: 0.95rem; font-weight: 500; color: #1c1c1e; transition: 0.2s; outline: none; }
-    .ios-input:focus { background: #fff; border-color: #007aff; box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.15); }
-    textarea.ios-input { resize: vertical; min-height: 100px; }
-
-    /* Apple Style Toggle Switch */
-    .toggle-container { display: flex; align-items: center; gap: 12px; cursor: pointer; user-select: none; margin-top: 5px; padding: 10px; background: #f2f2f7; border-radius: 12px; border: 1px solid #e5e5ea; }
-    .toggle-container:hover { background: #e5e5ea; }
-    .ios-switch { position: relative; width: 50px; height: 28px; background: #d1d1d6; border-radius: 30px; transition: 0.3s; flex-shrink: 0; }
-    .ios-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; background: #fff; border-radius: 50%; transition: 0.3s; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
-    input[type="checkbox"] { display: none; }
-    input[type="checkbox"]:checked + .ios-switch { background: #34c759; }
-    input[type="checkbox"]:checked + .ios-switch::after { transform: translateX(22px); }
-    .toggle-text { font-weight: 600; color: #1c1c1e; font-size: 0.95rem; flex-grow: 1; }
-
-    /* Mobile Responsiveness */
-    @media (max-width: 768px) {
-        .form-row { flex-direction: column; gap: 15px; margin-bottom: 15px; }
-        .page-header { flex-direction: column; align-items: flex-start; }
-        .btn-ios-primary, .btn-ios-secondary { width: 100%; justify-content: center; }
-        .ios-card { padding: 15px; }
-    }
-</style>
-
-<div class="ios-container anim-fade">
-    
-    <div class="page-header">
-        <div>
-            <h1 class="page-title">Payment Gateways</h1>
-            <p class="page-subtitle">Manage automated and manual billing methods.</p>
-        </div>
-        
-        <?php if ($action == 'list'): ?>
-            <div>
-                <a href="methods.php?action=add" class="btn-ios-primary">
-                    <i class="fas fa-plus"></i> Add New Method
-                </a>
-            </div>
-        <?php else: ?>
-            <div>
-                <a href="methods.php?action=list" class="btn-ios-secondary">
-                    <i class="fas fa-arrow-left"></i> Back
-                </a>
-            </div>
-        <?php endif; ?>
-    </div>
-
-    <?php if ($error): ?>
-        <div class="ios-alert alert-error">
-            <i class="fas fa-exclamation-circle"></i>
-            <span><?php echo $error; ?></span>
-        </div>
-    <?php endif; ?>
-    
-    <?php if ($success): ?>
-        <div class="ios-alert alert-success">
-            <i class="fas fa-check-circle"></i>
-            <span><?php echo $success; ?></span>
-        </div>
-    <?php endif; ?>
-
-    <?php if ($action == 'list'): ?>
-        <div class="table-wrapper">
-            <table class="table-ios">
-                <thead>
-                    <tr>
-                        <th style="padding-left: 20px;">Gateway</th>
-                        <th>Account Info</th>
-                        <th>Limits</th>
-                        <th>Engine</th>
-                        <th>Status</th>
-                        <th style="text-align: right; padding-right: 20px;">Controls</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($methods)): ?>
-                        <tr><td colspan="6" style="text-align: center; padding: 40px; color: #8e8e93;">No payment methods found.</td></tr>
-                    <?php endif; ?>
-                    
-                    <?php foreach ($methods as $m): ?>
-                    <tr>
-                        <td style="padding-left: 20px;">
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <img src="../assets/img/methods/<?php echo sanitize($m['icon_path']); ?>" alt="icon" class="method-icon">
-                                <span style="font-weight: 700;"><?php echo sanitize($m['name']); ?></span>
-                            </div>
-                        </td>
-                        <td>
-                            <div style="line-height: 1.4;">
-                                <div style="font-weight: 600;"><?php echo sanitize($m['account_name']); ?></div>
-                                <div style="font-size: 0.8rem; color: #8e8e93; font-family: monospace;"><?php echo sanitize($m['account_number']); ?></div>
-                            </div>
-                        </td>
-                        <td>
-                            <div style="font-size: 0.8rem; color: #3a3a3c;">
-                                Min: <b><?php echo formatCurrency($m['min_amount']); ?></b><br>
-                                Max: <b><?php echo ($m['max_amount'] > 0) ? formatCurrency($m['max_amount']) : 'No Limit'; ?></b>
-                            </div>
-                        </td>
-                        <td>
-                            <?php if ($m['is_auto']): ?>
-                                <span class="status-pill pill-blue"><i class="fas fa-robot"></i> Auto</span>
-                            <?php else: ?>
-                                <span class="status-pill pill-grey"><i class="fas fa-hand-paper"></i> Manual</span>
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <?php if ($m['is_active']): ?>
-                                <span class="status-pill pill-green">Active</span>
-                            <?php else: ?>
-                                <span class="status-pill pill-grey">Disabled</span>
-                            <?php endif; ?>
-                        </td>
-                        <td style="text-align: right; padding-right: 20px;">
-                            <a href="methods.php?action=edit&id=<?php echo $m['id']; ?>" class="btn-action-edit">
-                                <i class="fas fa-edit"></i> Edit
-                            </a>
-                            <a href="methods.php?action=delete&id=<?php echo $m['id']; ?>" class="btn-action-del" onclick="return confirm('Delete this method permanently?');">
-                                <i class="fas fa-trash"></i>
-                            </a>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-
-    <?php elseif ($action == 'add' || $action == 'edit'): ?>
-        <div class="ios-card">
-            <form action="methods.php?action=<?php echo $action; ?><?php echo $method_id ? '&id='.$method_id : ''; ?>" method="POST">
-                
-                <div class="form-section">
-                    <h3 class="section-title"><i class="fas fa-info-circle text-primary"></i> Basic Details</h3>
-                    
-                    <div class="form-row">
-                        <div class="form-col">
-                            <label for="name" class="input-label">Gateway Name (e.g., NayaPay)</label>
-                            <input type="text" id="name" name="name" class="ios-input" value="<?php echo sanitize($method['name'] ?? ''); ?>" required>
-                        </div>
-                        <div class="form-col">
-                            <label for="icon_path" class="input-label">Icon Filename (e.g., nayapay.png)</label>
-                            <input type="text" id="icon_path" name="icon_path" class="ios-input" value="<?php echo sanitize($method['icon_path'] ?? ''); ?>" required>
-                        </div>
-                    </div>
-                    
-                    <div class="form-row">
-                        <div class="form-col">
-                            <label for="account_name" class="input-label">Account Holder Title</label>
-                            <input type="text" id="account_name" name="account_name" class="ios-input" value="<?php echo sanitize($method['account_name'] ?? ''); ?>" required>
-                        </div>
-                        <div class="form-col">
-                            <label for="account_number" class="input-label">Account Number / IBAN</label>
-                            <input type="text" id="account_number" name="account_number" class="ios-input" value="<?php echo sanitize($method['account_number'] ?? ''); ?>" required>
-                        </div>
-                    </div>
-                    
-                    <div class="form-row">
-                        <div class="form-col">
-                            <label for="min_amount" class="input-label">Min Deposit Amount (0 = No limit)</label>
-                            <input type="number" id="min_amount" name="min_amount" class="ios-input" value="<?php echo sanitize($method['min_amount'] ?? '0.00'); ?>" step="0.01">
-                        </div>
-                        <div class="form-col">
-                            <label for="max_amount" class="input-label">Max Deposit Amount (0 = No limit)</label>
-                            <input type="number" id="max_amount" name="max_amount" class="ios-input" value="<?php echo sanitize($method['max_amount'] ?? '0.00'); ?>" step="0.01">
-                        </div>
-                    </div>
-                    
-                    <div class="form-row">
-                        <div class="form-col">
-                            <label for="note" class="input-label">Instruction Note (Shown to users)</label>
-                            <textarea id="note" name="note" class="ios-input" placeholder="e.g. Please send minimum 500 PKR to this account."><?php echo sanitize($method['note'] ?? ''); ?></textarea>
-                        </div>
-                    </div>
-
-                    <label class="toggle-container">
-                        <input type="checkbox" name="is_active" value="1" <?php echo (isset($method['is_active']) && $method['is_active']) ? 'checked' : ''; ?>>
-                        <div class="ios-switch"></div>
-                        <span class="toggle-text">Active (Visible to users)</span>
-                    </label>
-                </div>
-
-                <hr style="border: none; border-top: 1px solid #e5e5ea; margin: 30px 0;">
-
-                <div class="form-section">
-                    <h3 class="section-title" style="color: #007aff;"><i class="fas fa-robot"></i> Automation Settings (IMAP)</h3>
-                    
-                    <label class="toggle-container" style="background: #e3f2fd; border-color: #bae6fd; margin-bottom: 20px;">
-                        <input type="checkbox" name="is_auto" value="1" <?php echo (isset($method['is_auto']) && $method['is_auto']) ? 'checked' : ''; ?>>
-                        <div class="ios-switch"></div>
-                        <span class="toggle-text" style="color: #005bb5;">Enable Auto-Verification (Email Parsing)</span>
-                    </label>
-
-                    <div class="form-row">
-                        <div class="form-col">
-                            <label for="auto_mail_server" class="input-label">IMAP Mail Server</label>
-                            <input type="text" id="auto_mail_server" name="auto_mail_server" class="ios-input" placeholder="e.g. imap.hostinger.com" value="<?php echo sanitize($method['auto_mail_server'] ?? ''); ?>">
-                        </div>
-                        <div class="form-col">
-                            <label for="auto_email_user" class="input-label">Email Address</label>
-                            <input type="text" id="auto_email_user" name="auto_email_user" class="ios-input" placeholder="payments@domain.com" value="<?php echo sanitize($method['auto_email_user'] ?? ''); ?>">
-                        </div>
-                    </div>
-
-                    <div class="form-row">
-                        <div class="form-col">
-                            <label for="auto_email_pass" class="input-label">Email App Password</label>
-                            <input type="password" id="auto_email_pass" name="auto_email_pass" class="ios-input" value="<?php echo sanitize($method['auto_email_pass'] ?? ''); ?>">
-                        </div>
-                        <div class="form-col">
-                            </div>
-                    </div>
-                </div>
-
-                <div style="text-align: right; margin-top: 30px;">
-                    <button type="submit" class="btn-ios-primary" style="width: 100%; max-width: 300px; padding: 16px;">
-                        <i class="fas fa-save"></i> <?php echo ($action == 'edit') ? 'Update Gateway' : 'Create Gateway'; ?>
-                    </button>
-                </div>
-            </form>
-        </div>
-    <?php endif; ?>
-
-</div>
-
-<?php include '_footer.php'; ?>
+<section class="il-wrap il-work-list lf-connect">
+<div class="il-section-head"><h1 class="il-heading">Payment methods</h1><a class="il-light" href="payments.php">Review deposits <?=lfIcon('arrow',16)?></a></div>
+<?php if ($error): ?><p class="il-note-box" role="alert"><?=lfE($error)?></p>
+<?php elseif ($notice): ?><p class="il-note-box" role="status"><?=lfE($notice)?></p><?php endif; ?>
+<details class="il-panel" <?=($edit || !$methods || $error)?'open':''?>>
+<summary><?=lfIcon('wallet',20)?> <?=$edit?'Edit payment method':'Add payment method'?></summary>
+<form method="post" class="il-form">
+    <input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
+    <input type="hidden" name="id" value="<?=$editId?>">
+    <label>Method name<input name="name" required maxlength="100" list="knownMethods" value="<?=lfE($edit['name']??'')?>"></label>
+    <datalist id="knownMethods"><?php foreach (['NayaPay','JazzCash','Easypaisa','SadaPay','Raast','Meezan Bank','Bank transfer','PayPal','Wise'] as $option): ?><option value="<?=lfE($option)?>"><?php endforeach; ?></datalist>
+    <label>Icon<select name="icon_path"><?php foreach ($icons as $file=>$label): ?><option value="<?=$file?>" <?=($edit['icon_path']??'')===$file?'selected':''?>><?=$label?></option><?php endforeach; ?></select></label>
+    <label>Account title<input name="account_name" required maxlength="255" value="<?=lfE($edit['account_name']??'')?>"></label>
+    <label>Account number, IBAN or payment address<input name="account_number" required maxlength="255" value="<?=lfE($edit['account_number']??'')?>"></label>
+    <label>Transfer instructions<textarea name="note" maxlength="1800"><?=lfE($edit['note']??'')?></textarea></label>
+    <div class="lf-fields"><?php foreach (['min_amount'=>'Minimum PKR','max_amount'=>'Maximum PKR (0 for no cap)'] as $key=>$label): ?>
+    <label><?=$label?><input type="number" min="0" step="0.01" name="<?=$key?>" value="<?=lfE($edit[$key]??'0')?>" required></label>
+    <?php endforeach; ?></div>
+    <label><input type="checkbox" name="is_active" <?=($edit['is_active']??1)?'checked':''?>> Show to customers</label>
+    <p>Manual approval is the default. Verify the incoming transfer independently. For automation, configure one source below.</p>
+    <details <?=!empty($edit['is_auto'])?'open':''?>>
+        <summary>NayaPay inbox</summary><div class="il-form">
+        <label><input type="checkbox" name="is_auto" <?=!empty($edit['is_auto'])?'checked':''?>> Enable NayaPay claims</label>
+        <p>Use a dedicated mailbox. Your mail server must remove untrusted Authentication-Results headers. Verify its DKIM and DMARC results before enabling claims. Schedule check_email.php in hPanel.</p>
+        <?php if (!extension_loaded('imap')): ?><p class="il-note-box">PHP IMAP is missing on this web server. Enable it for the scheduled job.</p><?php endif; ?>
+        <?php foreach (['auto_mail_server'=>'IMAP hostname','auto_email_user'=>'Mailbox address','mail_sender'=>'Exact NayaPay sender address','mail_auth_host'=>'Trusted Authentication-Results server ID'] as $key=>$label): ?>
+        <label><?=$label?><input name="<?=$key?>" autocomplete="off" value="<?=lfE($edit[$key]??'')?>"></label>
+        <?php endforeach; ?>
+        <label>Mailbox app password<input name="auto_email_pass" type="password" autocomplete="new-password" placeholder="Leave blank to keep the saved password"></label></div>
+    </details>
+    <details <?=!empty($edit['callback_secret'])?'open':''?>>
+        <summary>Signed merchant confirmation</summary><div class="il-form">
+        <p>Use a trusted server adapter that verifies your merchant's transaction before signing the deposit ID, transaction ID and amount. Use the request format in the installation guide. Enabling a method alone does not connect a merchant.</p>
+        <label>Shared signing secret<input name="callback_secret" type="password" autocomplete="new-password" minlength="32" maxlength="128" placeholder="Leave blank to keep the saved secret"></label>
+        <?php if (!empty($edit['callback_secret'])): ?><label><input type="checkbox" name="disconnect"> Disconnect signed confirmations</label><?php endif; ?></div>
+    </details>
+    <div class="il-buttons"><button class="il-action" name="action" value="save">Save method</button>
+    <?php if ($edit): ?><a class="il-light" href="methods.php">Cancel</a><?php endif; ?></div>
+</form></details>
+<?php foreach ($methods as $method): ?>
+<article class="il-panel">
+<span class="il-kicker"><?=$method['is_active']?'Enabled':'Disabled'?> · <?=$method['is_auto']?'NayaPay inbox':($method['signed_hook']?'Signed confirmation':'Manual review')?></span>
+<h2><?=lfE($method['name'])?></h2>
+<p>PKR <?=number_format($method['min_amount'],2)?> to <?=$method['max_amount']>0?number_format($method['max_amount'],2):'no upper limit'?></p>
+<?php if ($method['signed_hook']): ?><p>Webhook URL</p><code><?=lfE(lfBase('payment_webhook.php?method='.$method['id']))?></code><?php endif; ?>
+<form class="il-buttons" method="post">
+    <input type="hidden" name="csrf_token" value="<?=generateCsrfToken()?>">
+    <input type="hidden" name="id" value="<?=(int)$method['id']?>">
+    <a href="?edit=<?=(int)$method['id']?>" class="il-light">Edit</a>
+    <button class="il-action" name="action" value="toggle"><?=$method['is_active']?'Disable':'Enable'?></button>
+    <?php if (!$method['is_active']): ?><button class="il-light" name="action" value="delete" onclick="return confirm('Delete this unused method?')">Remove</button><?php endif; ?>
+</form>
+</article>
+<?php endforeach; ?>
+</section>
+<?php include __DIR__.'/_footer.php';

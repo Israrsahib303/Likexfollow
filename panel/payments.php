@@ -1,9 +1,5 @@
 <?php
-// --- ERROR DEBUGGING START ---
-ini_set('display_errors', 1);
-error_reporting(E_ALL);
-// --- ERROR DEBUGGING END ---
-
+require_once __DIR__.'/_auth_check.php';
 include '_header.php'; 
 require_once __DIR__ . '/../includes/wallet.class.php';
 
@@ -25,7 +21,8 @@ try {
 }
 
 // --- FILTER LOGIC ---
-$filter = $_GET['filter'] ?? 'pending'; 
+$filter = $_GET['filter'] ?? 'pending';
+if (!in_array($filter,['approved','pending','all','rejected'],true)) $filter='pending';
 $where_clause = '';
 if ($filter == 'pending') {
     $where_clause = "WHERE p.status = 'pending'";
@@ -512,8 +509,8 @@ $payments = $stmt_payments->fetchAll();
                             </td>
                             <td>
                                 <?php if (!empty($p['screenshot_path'])): ?>
-                                <a href="../assets/uploads/<?php echo sanitize($p['screenshot_path']); ?>" target="_blank">
-                                    <img src="../assets/uploads/<?php echo sanitize($p['screenshot_path']); ?>" class="screenshot-thumb" alt="Proof">
+                                <a href="receipt.php?id=<?=(int)$p['id']?>" target="_blank">
+                                    <img src="receipt.php?id=<?=(int)$p['id']?>" class="screenshot-thumb" alt="Proof">
                                 </a>
                                 <?php else: ?>
                                 <span style="color: #ccc; font-size: 12px;">No Image</span>

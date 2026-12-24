@@ -33,6 +33,13 @@ function lfRememberCookie(string $value): void {
 }
 function lfEnterCustomer(PDO $db,array $u,bool $remember=false): void {
     if ($u['status']!=='active' || $u['is_admin'] || $u['role']==='admin') throw new DomainException('Account unavailable.');
+    $link=$_SESSION['lf_google_link']??[];
+    if (!empty($link['confirmed']) && $link['expires']>=time() && $link['id']===(int)$u['id'] &&
+        strcasecmp($link['email'],$u['email'])===0 && ($GLOBALS['settings']['google_login']??'0')==='1') {
+        lfQuery($db,"UPDATE users SET google_id=?,is_verified=1,verification_token=NULL,verification_sent_at=NULL
+            WHERE id=? AND email=? AND COALESCE(google_id,'')='' AND status='active' AND role<>'admin' AND is_admin=0",
+            [$link['sub'],$u['id'],$u['email']]);
+    }
     $keep=$remember && !$u['two_step_auth'];
     $token=$keep?bin2hex(random_bytes(32)):'';
     lfQuery($db,"UPDATE users SET remember_token=?,remember_expires_at=IF(?=1,NOW()+INTERVAL 30 DAY,NULL),

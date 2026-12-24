@@ -42,19 +42,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
     exit; // Stop script here for AJAX
 }
 
-// --- SUCCESS MESSAGES ---
-if (isset($_GET['success']) && $_GET['success'] == 'claimed') {
-    $msg = 'Payment verified! ' . formatCurrency($_GET['amount']) . ' added.';
-    if(isset($_GET['bonus']) && $_GET['bonus'] > 0) {
-        $msg .= ' (Inc. ' . formatCurrency($_GET['bonus']) . ' Bonus)';
-    }
-    $success = $msg;
-}
-if (isset($_GET['success']) && $_GET['success'] == 'manual') {
-    $success = 'Deposit submitted for approval! Admin will verify soon.';
-}
-
-$methods=$db->query("SELECT * FROM payment_methods WHERE is_active=1 AND (is_auto=0 OR REPLACE(name,' ','') LIKE '%NayaPay%') ORDER BY id")->fetchAll();
+$success=$_SESSION['lf_deposit_notice']??'';
+unset($_SESSION['lf_deposit_notice']);
+$methods=$db->query("SELECT id,name,account_name,account_number,note,icon_path,min_amount,max_amount,is_auto FROM payment_methods WHERE is_active=1
+    AND (is_auto=0 OR (REPLACE(name,' ','') LIKE '%NayaPay%' AND COALESCE(mail_sender,'')<>'' AND COALESCE(mail_auth_host,'')<>'')) ORDER BY id")->fetchAll();
 $autoMethods=array_filter($methods,static fn($m)=>(bool)$m['is_auto']);
 $manualMethods=array_filter($methods,static fn($m)=>!$m['is_auto']);
 // --- LOGIC 1: Automatic verification-Claim (SECURED) ---
@@ -73,8 +64,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
             $error = 'Please enter a valid TXN ID and Amount.';
         } else {
             try {
+                if (!preg_match('/^\d{1,8}(?:\.\d{1,2})?$/D',$_POST['nayapay_amount']??'')) throw new DomainException('Check the deposit amount.');
+                if (lfQuery($db,"SELECT COUNT(*) FROM lf_claim_attempts WHERE user_id=? AND created_at>NOW()-INTERVAL 15 MINUTE",[$user_id])->fetchColumn()>=8)
+                    throw new DomainException('Too many payment attempts. Try again in 15 minutes.');
+                lfQuery($db,'INSERT INTO lf_claim_attempts(user_id) VALUES (?)',[$user_id]);
+                $db->exec("DELETE FROM lf_claim_attempts WHERE created_at<NOW()-INTERVAL 1 DAY LIMIT 50");
                 $bonus=lfClaim($db,(int)$user_id,$txn_id,$amount,$promo_code_input);
-                redirect('add-funds.php?success=claimed&amount='.$amount.'&bonus='.$bonus);
+                $_SESSION['lf_deposit_notice']='Payment verified. '.formatCurrency($amount+$bonus).' added to your wallet.';
+                redirect('add-funds.php');
             } catch (Throwable $e) {
                 $error=$e instanceof DomainException?$e->getMessage():'Payment not confirmed. Check your history.';
             }
@@ -92,13 +89,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
         $method = sanitize($_POST['manual_method'] ?? '');
         $txn_id = sanitize($_POST['txn_id'] ?? '');
         $promo_code_input = strtoupper(sanitize($_POST['promo_code'] ?? ''));
-        $screenshot = $_FILES['screenshot'];
+        $screenshot = $_FILES['screenshot']??['error'=>4];
 
-        $stmt_method = $db->prepare("SELECT min_amount, max_amount FROM payment_methods WHERE is_active=1 AND is_auto=0 AND name = ?");
-        $stmt_method->execute([$method]);
+        $stmt_method = $db->prepare("SELECT id,name,min_amount,max_amount FROM payment_methods WHERE is_active=1 AND is_auto=0 AND id = ?");
+        $stmt_method->execute([(int)$method]);
         $method_limits = $stmt_method->fetch();
+        $method=$method_limits['name']??'';
 
-        if ($amount <= 0 || empty($method) || empty($txn_id) || $screenshot['error'] == 4) {
+        if ($amount <= 0 || empty($method) || empty($txn_id) || $screenshot['error'] !== UPLOAD_ERR_OK || !preg_match('/^\d{1,8}(?:\.\d{1,2})?$/D',$_POST['manual_amount']??'')) {
             $error = 'Please fill all fields and upload screenshot.';
         } elseif ($method_limits && $method_limits['min_amount'] > 0 && $amount < $method_limits['min_amount']) {
              $error = 'Minimum deposit for '.$method.' is ' . formatCurrency($method_limits['min_amount']);
@@ -118,9 +116,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
                 $name='ss_'.bin2hex(random_bytes(16)).'.'.$ext;
                 if (!move_uploaded_file($screenshot['tmp_name'],$dir.$name)) throw new DomainException('Screenshot upload failed.');
                 $path=$dir.$name;
-                lfQuery($db,"INSERT INTO payments(user_id,method,amount,txn_id,screenshot_path,status,promo_id) VALUES(?,?,?,?,?,'pending',?)",
-                    [$_SESSION['user_id'],$method,round($amount,2),$txn_id,$name,$promo['id']??null]);
-                redirect("add-funds.php?success=manual");
+                lfQuery($db,"INSERT INTO payments(user_id,method,amount,txn_id,screenshot_path,status,promo_id,method_id) VALUES(?,?,?,?,?,'pending',?,?)",
+                    [$_SESSION['user_id'],$method,round($amount,2),$txn_id,$name,$promo['id']??null,$method_limits['id']]);
+                $_SESSION['lf_deposit_notice']='Deposit #'.$db->lastInsertId().' submitted for verification.';
+                redirect('add-funds.php');
             } catch (Throwable $e) {
                 if ($path) unlink($path);
                 $error=$e instanceof DomainException?$e->getMessage():'Deposit request failed.';
@@ -382,7 +381,7 @@ include '_header.php';
                             <select name="manual_method" class="input-field" required style="border:2px solid #fed7aa; background: #fff;">
                                 <option value="">Select Method</option>
                                 <?php foreach ($methods as $m): if($m['is_auto']==0): ?>
-                                <option value="<?= sanitize($m['name']) ?>"><?= sanitize($m['name']) ?></option>
+                                <option value="<?=(int)$m['id']?>"><?= sanitize($m['name']) ?></option>
                                 <?php endif; endforeach; ?>
                             </select>
                         </div>
@@ -427,7 +426,9 @@ include '_header.php';
                         <?php foreach ($methods as $m): ?>
                         <div style="background: #f8fafc; border-radius: 12px; padding: 1rem; border: 1px solid #e2e8f0;">
                             <div style="display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.5rem;">
-                                <img src="../assets/img/methods/<?= sanitize($m['icon_path']) ?>" style="width: 35px; height: 35px; border-radius: 8px; object-fit: cover;">
+                                <?php if (in_array($m['icon_path'],['easypaisa.png','jazzcash.png','nayapay.png','sadapay.png'],true)): ?>
+                                <img src="../assets/img/methods/<?=lfE($m['icon_path'])?>" width="35" height="35" alt="">
+                                <?php else: ?><?=lfIcon('wallet',28)?><?php endif; ?>
                                 <div>
                                     <span style="display:block; font-weight:800; color:#1e293b; font-size:1rem;"><?= sanitize($m['name']) ?></span>
                                     <?php if($m['is_auto']): ?><span style="font-size:0.65rem; background:#10b981; color:#fff; padding:2px 6px; border-radius:4px; font-weight:bold;">AUTO</span><?php endif; ?>

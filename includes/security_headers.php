@@ -5,7 +5,14 @@
 header("X-Frame-Options: SAMEORIGIN");
 
 // 2. XSS Protection (Browser ka filter on)
-header("X-XSS-Protection: 1; mode=block");
+header("X-XSS-Protection: 0");
+header("Content-Security-Policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'");
+header("Permissions-Policy: camera=(), microphone=(), geolocation=()");
+header("Cache-Control: private, no-store");
+if (session_status()===PHP_SESSION_NONE) {
+    ini_set('session.use_strict_mode','1');
+    ini_set('session.use_only_cookies','1');
+}
 
 // 3. MIME Type Sniffing Block
 header("X-Content-Type-Options: nosniff");

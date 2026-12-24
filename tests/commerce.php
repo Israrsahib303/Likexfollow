@@ -172,7 +172,7 @@ expectRefusal(fn()=>lfDepositDecision($db,2,2,'approve'),'duplicate reference');
 lfDepositDecision($db,3,2,'reject');
 expectRefusal(fn()=>lfDepositDecision($db,3,2,'approve'),'rejected receipt');
 $db->exec("INSERT INTO payment_methods(name,account_name,account_number,min_amount,max_amount,is_auto) VALUES('NayaPay','Test','Test',50,500,1)");
-$db->exec("INSERT INTO email_payments(txn_id,amount) VALUES('email-001',150)");
+$db->exec("INSERT INTO email_payments(txn_id,amount,verified_method_id) VALUES('email-001',150,1)");
 expectRefusal(fn()=>lfClaim($db,1,'email-001',151,''),'incorrect amount');
 $db->exec("UPDATE payment_methods SET is_auto=0 WHERE name='NayaPay'");
 expectRefusal(fn()=>lfClaim($db,1,'email-001',150,''),'manual-only method');
@@ -321,6 +321,7 @@ check(!$db->query('SELECT remember_token FROM users WHERE id=2')->fetchColumn(),
 lfSendCode($db,2,'disable');
 preg_match('/<b>([0-9]{6})<\/b>/',$GLOBALS['testMessage'],$match);
 check(lfConfirmCode($db,$match[1])==='disable','confirmed preference change');
+require __DIR__.'/connections.php';
 session_destroy();
 echo "$checks checks passed.\n";
 

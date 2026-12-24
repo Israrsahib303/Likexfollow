@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/connections.php';
 // A completed migration records the exact scripts used, including CLI updates.
 function lfUpgradeRevision(): string
 {
@@ -19,6 +20,8 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
             }
         } finally { $db->exec('SET FOREIGN_KEY_CHECKS=1'); }
         $defs = [
+            'payment_methods'=>['mail_sender'=>'VARCHAR(255)','mail_auth_host'=>'VARCHAR(255)','callback_secret'=>'TEXT'],
+            'email_payments'=>['verified_method_id'=>'INT'],
             'tickets'=>['smm_order_id'=>'INT DEFAULT NULL'],
             'smm_orders'=>[
                 'provider_id'=>'INT DEFAULT 0','cost'=>'DECIMAL(15,4) DEFAULT 0','api_error'=>'TEXT',
@@ -31,7 +34,7 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
             ],
             'smm_services'=>['owner_disabled'=>'TINYINT NOT NULL DEFAULT 0'],
             'site_seo'=>['page_url'=>'VARCHAR(255)'],
-            'payments'=>['promo_id'=>'INT','bonus_amount'=>'DECIMAL(12,2) NOT NULL DEFAULT 0'],
+            'payments'=>['method_id'=>'INT','promo_id'=>'INT','bonus_amount'=>'DECIMAL(12,2) NOT NULL DEFAULT 0'],
             'promo_codes'=>['expires_at'=>'DATETIME'],
             'admin_logs'=>['browser'=>"VARCHAR(100) DEFAULT 'Unknown'",'os'=>"VARCHAR(50) DEFAULT 'Unknown'"],
             'users'=>[
@@ -62,6 +65,11 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
                 $db->exec('UPDATE smm_services SET owner_disabled=1 WHERE is_active=0');
             }
         }
+        foreach (['smm_providers'=>'api_key','payment_methods'=>'auto_email_pass'] as $table=>$field) {
+            $type=$db->query("SHOW COLUMNS FROM $table LIKE '$field'")->fetch(PDO::FETCH_ASSOC);
+            if (!$type || !str_contains(strtolower($type['Type']),'text')) $db->exec("ALTER TABLE $table MODIFY $field TEXT");
+        }
+        lfProtectLegacy($db);
         $rateCols=array_column($db->query("SHOW COLUMNS FROM user_custom_rates")->fetchAll(PDO::FETCH_ASSOC),'Type','Field');
         if (str_contains($rateCols['target_id'],'int')) {
             $db->exec("ALTER TABLE user_custom_rates MODIFY target_id VARCHAR(255) NOT NULL");
@@ -89,6 +97,8 @@ function lfUpgrade(PDO $db, bool $fresh = false): void
         $db->exec("UPDATE smm_orders SET dispatch_state='review', api_error='Confirm previous provider acceptance' WHERE status='pending' AND COALESCE(provider_order_id,'') NOT IN ('','0') AND dispatch_state='ready'");
         $db->exec("UPDATE site_seo SET page_url=CONCAT('/',page_name) WHERE page_url IS NULL AND page_name LIKE '%.php'");
         foreach ([
+            "lf_claim_attempts (user_id INT NOT NULL,created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,INDEX(user_id,created_at), INDEX(created_at))",
+            "lf_callback_events (method_id INT NOT NULL,event_id VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,payment_id INT NOT NULL UNIQUE,digest CHAR(64) NOT NULL,processed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(method_id,event_id))",
             "lf_deposit_refs (method VARCHAR(100), txn VARCHAR(255), payment_id INT, PRIMARY KEY(method,txn))",
             "lf_runs (job VARCHAR(60) PRIMARY KEY, started_at DATETIME, finished_at DATETIME, succeeded_at DATETIME, result VARCHAR(24), detail VARCHAR(255))",
             "lf_inquiries (id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(90) NOT NULL, email VARCHAR(190) NOT NULL, subject VARCHAR(150) NOT NULL, message TEXT NOT NULL, state VARCHAR(18) DEFAULT 'new', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, INDEX(state,id),INDEX(email,created_at))",

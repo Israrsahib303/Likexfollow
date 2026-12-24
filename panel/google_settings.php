@@ -15,11 +15,13 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         if ($remove) { $enabled=false; $id=''; $secret=''; }
         if ($id!=='' && !preg_match('/^[A-Za-z0-9._-]{1,230}\.apps\.googleusercontent\.com$/D',$id))
             throw new DomainException('Enter the full web application client ID.');
-        if (!$remove && $secret==='' && $id===($GLOBALS['settings']['google_client_id']??'')) $secret=$GLOBALS['settings']['google_client_secret']??'';
+        if (!$remove && $secret==='' && $id===($GLOBALS['settings']['google_client_id']??'')) {
+            $secret=lfReveal($GLOBALS['settings']['google_client_secret']??'','google:'.$id);
+        }
         if (($enabled || $id!=='' || $secret!=='') && (!$id || !$secret || strlen($secret)>1024))
             throw new DomainException('Enter the matching client ID and secret together.');
         lfAtomic($db,function() use ($db,$id,$secret,$enabled) {
-            foreach (['google_login'=>(int)$enabled,'google_client_id'=>$id,'google_client_secret'=>$secret] as $k=>$v)
+            foreach (['google_login'=>(int)$enabled,'google_client_id'=>$id,'google_client_secret'=>lfProtect($secret,'google:'.$id)] as $k=>$v)
                 lfQuery($db,"INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)",[$k,$v]);
         });
         logActivity('settings',$enabled?'Google sign-in enabled':'Google sign-in disabled');

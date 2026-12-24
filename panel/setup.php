@@ -52,7 +52,7 @@ $applied = $GLOBALS['settings']['lf_schema_applied_utc'] ?? '';
 if ($applied !== '' && strtotime($applied.' UTC') !== false) {
     $applied = gmdate('j M Y · H:i', strtotime($applied.' UTC'));
 }
-$providerCount = $db->query("SELECT COUNT(*) FROM smm_providers WHERE is_active=1 AND api_url<>'' AND api_key<>''")->fetchColumn();
+$providerCount = $db->query("SELECT COUNT(*) FROM smm_providers WHERE is_active=1 AND api_url<>'' AND api_url<>'manual_internal' AND api_key<>''")->fetchColumn();
 $methodCount = $db->query("SELECT COUNT(*) FROM payment_methods WHERE is_active=1 AND account_number<>'' AND account_name<>''")->fetchColumn();
 $smtp = !empty($GLOBALS['settings']['smtp_host']) && !empty($GLOBALS['settings']['smtp_user']) && !empty($GLOBALS['settings']['smtp_pass']);
 $google = ($GLOBALS['settings']['google_login'] ?? '0') === '1' && !empty($GLOBALS['settings']['google_client_id']) && !empty($GLOBALS['settings']['google_client_secret']);

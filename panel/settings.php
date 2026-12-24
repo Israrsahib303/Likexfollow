@@ -38,6 +38,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_settings'])) {
         ];
         
         try {
+            if ($data['smtp_host']!=='' && !lfNetworkHost($data['smtp_host'])) throw new DomainException('Enter the SMTP server hostname.');
+            if ($data['smtp_pass']!=='') {
+                $data['smtp_pass']=lfProtect($data['smtp_pass'],lfMailPurpose($data));
+            } elseif (!empty($GLOBALS['settings']['smtp_pass']) && lfMailPurpose($data)!==lfMailPurpose($GLOBALS['settings'])) {
+                throw new DomainException('Re-enter your SMTP password after changing the server or username.');
+            }
             lfAtomic($db,function() use ($data,$db) {
                 $stmt=$db->prepare("INSERT INTO settings (setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");
                 foreach ($data as $k=>$v) {
@@ -47,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_settings'])) {
             });
             header('Location: settings.php?notice=saved',true,303);
             exit;
-        } catch (Throwable $e) { $error='Could not save settings.'; }
+        } catch (Throwable $e) { $error=$e instanceof DomainException?$e->getMessage():'Could not save settings.'; }
     }
 }
 if ($notice==='saved') $success='Settings saved.';
@@ -65,11 +71,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_password'])) {
 
     if ($user && password_verify($cur_pass, $user['password_hash'])) {
         if ($new_pass === $cnf_pass) {
-            if (strlen($new_pass) >= 6) {
+            if (mb_strlen($new_pass) >= 12 && strlen($new_pass)<=70) {
                 $new_hash = password_hash($new_pass, PASSWORD_DEFAULT);
                 $db->prepare("UPDATE users SET password_hash = ? WHERE id = ?")->execute([$new_hash, $admin_id]);
                 $success = 'Password changed successfully.';
-            } else { $error = 'New password must be at least 6 characters.'; }
+            } else { $error = 'Use 12 to 70 characters for the new password.'; }
         } else { $error = 'New passwords do not match.'; }
     } else { $error = 'Incorrect current password.'; }
 }

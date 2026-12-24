@@ -48,7 +48,7 @@ function lfClaim(PDO $db,int $uid,string $txn,float $amount,string $code): float
     return lfAtomic($db,function() use($db,$uid,$txn,$amount,$code) {
         $item=lfQuery($db,"SELECT * FROM email_payments WHERE txn_id=? AND status='pending' FOR UPDATE",[$txn])->fetch();
         if (!$item || (float)$item['amount']!==$amount || $amount<=0) throw new DomainException('No matching pending payment.');
-        $method=$db->query("SELECT min_amount,max_amount FROM payment_methods WHERE is_active=1 AND is_auto=1 AND REPLACE(name,' ','') LIKE '%NayaPay%' LIMIT 1")->fetch();
+        $method=lfQuery($db,"SELECT min_amount,max_amount FROM payment_methods WHERE id=? AND is_active=1 AND is_auto=1 AND REPLACE(name,' ','') LIKE '%NayaPay%' FOR UPDATE",[$item['verified_method_id']])->fetch();
         if (!$method || $amount<$method['min_amount'] || ($method['max_amount']>0 && $amount>$method['max_amount'])) throw new DomainException('Check NayaPay availability and deposit limits.');
         $promo=$code!==''?lfPromo($db,$code,$amount,true)['id']:null;
         lfQuery($db,"INSERT INTO payments(user_id,method,amount,txn_id,status,gateway_ref,promo_id) VALUES(?,'NayaPay-Auto',?,?,'pending',?,?)",[$uid,$amount,$txn,'email_payment_id:'.$item['id'],$promo]);

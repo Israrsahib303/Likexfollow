@@ -1,50 +1,23 @@
 <?php
-/**
- * SMM API Helper Class (Final Fixed v3)
- * Supports 'order', 'id', and 'order_id' keys from providers
- */
+require_once __DIR__.'/connections.php';
 class SmmApi
 {
-    private $api_url;
-    private $api_key;
+    public function __construct(private string $api_url, private string $api_key, private ?Closure $transport=null) {}
 
-    public function __construct($api_url, $api_key)
+    private function connect(string $action, array $post_data = []): string
     {
-        $this->api_url = rtrim($api_url, '/');
-        $this->api_key = $api_key;
-    }
-
-    private function connect($action, $post_data = [])
-    {
-        $post_data['key'] = $this->api_key;
-        $post_data['action'] = $action;
-
-        $ch = curl_init();
-        curl_setopt($ch, CURLOPT_URL, $this->api_url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-        curl_setopt($ch, CURLOPT_POST, 1);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post_data));
-        curl_setopt($ch, CURLOPT_USERAGENT, 'SubHub-SMM-Script');
-        curl_setopt($ch, CURLOPT_TIMEOUT, 18); 
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true); 
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
-        
-        $response = curl_exec($ch);
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        
-        if (curl_errno($ch)) {
-            $error_msg = curl_error($ch);
-            curl_close($ch);
-            return json_encode(['uncertain'=>true,'error' => 'cURL Error: ' . $error_msg]);
+        try {
+            lfProviderHost($this->api_url);
+            $post_data['key']=lfReveal($this->api_key,'provider:'.$this->api_url);
+            if ($post_data['key']==='') throw new DomainException('Provider key missing.');
+            $post_data['action']=$action;
+            $body=$this->transport ? ($this->transport)($this->api_url,$post_data)
+                : lfProviderTransport($this->api_url,$post_data);
+            if (strlen($post_data['key'])>=8 && str_contains($body,$post_data['key'])) throw new DomainException('Unexpected provider response.');
+            return $body;
+        } catch (Throwable $e) {
+            return json_encode(['uncertain'=>true,'error'=>'Provider unavailable. Check the address, key and network.']);
         }
-        
-        curl_close($ch);
-
-        if ($http_code != 200) {
-             return json_encode(['uncertain'=>true,'error' => 'API returned HTTP code ' . $http_code]);
-        }
-        
-        return $response;
     }
 
     public function getServices()
@@ -75,7 +48,7 @@ class SmmApi
         $response = $this->connect('balance');
         $data = json_decode($response, true);
 
-        if (isset($data['balance'])) {
+        if (isset($data['balance']) && is_numeric($data['balance']) && is_finite((float)$data['balance'])) {
              return ['success' => true, 'balance' => $data['balance'], 'currency' => $data['currency'] ?? 'USD'];
         }
         
@@ -107,7 +80,7 @@ class SmmApi
         // Providers return: 'order', 'id', or 'order_id'
         $order_id = $data['order'] ?? $data['id'] ?? $data['order_id'] ?? null;
 
-        if ($order_id) {
+        if ((is_int($order_id) || is_string($order_id)) && $order_id && strlen((string)$order_id)<=128) {
             // Return 'order' key specifically for consistency
             return ['success' => true, 'order' => $order_id, 'provider_order_id' => $order_id];
         }

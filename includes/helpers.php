@@ -13,6 +13,7 @@ if (session_status() === PHP_SESSION_NONE) {
 // --- 3. DATABASE CONNECTION ---
 require_once __DIR__ . '/db.php';
 require_once __DIR__.'/brand.php';
+require_once __DIR__.'/connections.php';
 
 // --- 4. SECURITY: VPN CHECK (Requires DB) ---
 // Database load hone ke baad hi check karega taake 500 Error na aaye
@@ -101,7 +102,7 @@ function sendEmail($to_email, $to_name, $subject, $body) {
         $mail->Host       = $settings['smtp_host'];
         $mail->SMTPAuth   = true;
         $mail->Username   = $settings['smtp_user'];
-        $mail->Password   = $settings['smtp_pass'];
+        $mail->Password   = lfReveal($settings['smtp_pass'],lfMailPurpose($settings));
         $mail->SMTPSecure = $settings['smtp_secure'] ?? PHPMailer::ENCRYPTION_STARTTLS;
         $mail->Port       = (int)($settings['smtp_port']??587);
         $mail->Timeout    = 12;
@@ -116,8 +117,8 @@ function sendEmail($to_email, $to_name, $subject, $body) {
 
         $mail->send();
         return ['success' => true, 'message' => 'Email sent successfully.'];
-    } catch (Exception $e) {
-        return ['success' => false, 'message' => 'Mailer Error: ' . $mail->ErrorInfo];
+    } catch (Throwable $e) {
+        return ['success'=>false,'message'=>'Could not send mail. Check the SMTP account, encryption and server settings.'];
     }
 }
 
@@ -133,7 +134,7 @@ function generateCsrfToken() {
 }
 
 function verifyCsrfToken($token) {
-    if (!empty($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $token)) {
+    if (is_string($token) && !empty($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $token)) {
         unset($_SESSION['csrf_token']); 
         return true;
     }
@@ -240,7 +241,7 @@ if (isset($GLOBALS['settings']['maintenance_mode']) && $GLOBALS['settings']['mai
     if (strpos($currentDir, '/panel') === false && 
         $currentPage != 'login.php' && 
         $currentPage != 'maintenance.php' && 
-        $currentPage != 'secret_entry.php' && 
+        $currentPage != 'boss_login.php' &&
         $currentPage != 'verify_login.php' && 
         $currentPage != 'admin_login.php') {
             
